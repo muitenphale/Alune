@@ -266,8 +266,8 @@ class Button:
         capture_area=BoundingBox(520, 400, 775, 460),
     )
     check = ImageButton(
-        click_box=BoundingBox(555, 425, 725, 470),
-        capture_area=BoundingBox(500, 370, 780, 500),
+        click_box=BoundingBox(700, 475, 895, 535),
+        capture_area=BoundingBox(650, 430, 945, 565),
     )
     check_surrender = ImageButton(BoundingBox(650, 420, 825, 470))
     check_choice = ImageButton(BoundingBox(655, 423, 829, 472))
