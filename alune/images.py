@@ -258,8 +258,8 @@ class Button:
     """
 
     # Buttons with an image, the variable name must be the same as the image name.
-    play = ImageButton(BoundingBox(950, 600, 1200, 650))
-    accept = ImageButton(BoundingBox(525, 520, 755, 545))
+    play = ImageButton(BoundingBox(1080, 715, 1460, 825))
+    accept = ImageButton(BoundingBox(635, 660, 965, 730))
     exit_queue = ImageButton(BoundingBox(800, 610, 870, 680))
     exit_now = ImageButton(
         click_box=BoundingBox(550, 425, 740, 455),
