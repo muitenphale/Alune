@@ -294,7 +294,10 @@ class Button:
         capture_area=BoundingBox(520, 345, 756, 455),
     )
     check_surrender = ImageButton(BoundingBox(650, 420, 825, 470))
-    check_choice = ImageButton(BoundingBox(655, 423, 829, 472))
+    check_choice = ImageButton(
+        click_box=BoundingBox(656, 406, 830, 460),
+        capture_area=BoundingBox(435, 390, 845, 475),
+    )
     opengl_update_ok = ClickButton(BoundingBox(550, 420, 730, 476))
     buy_xp = ImageButton(
         click_box=BoundingBox(35, 593, 124, 682),
