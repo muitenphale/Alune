@@ -286,8 +286,8 @@ class Button:
     accept = ImageButton(BoundingBox(516, 532, 764, 580))
     exit_queue = ImageButton(BoundingBox(720, 580, 788, 648))
     exit_now = ImageButton(
-        click_box=BoundingBox(550, 425, 740, 455),
-        capture_area=BoundingBox(520, 400, 775, 460),
+        click_box=BoundingBox(545, 412, 733, 450),
+        capture_area=BoundingBox(525, 395, 755, 468),
     )
     check = ImageButton(
         click_box=BoundingBox(560, 380, 716, 428),
