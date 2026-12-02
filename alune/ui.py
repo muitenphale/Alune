@@ -1,5 +1,5 @@
 """
-Modern Tkinter UI for controlling Alune, editing all configuration options, and viewing live logs.
+Modern sidebar-based Tkinter UI for Alune, inspired by OK-WW's clean dark layout.
 """
 
 from collections.abc import Callable
@@ -12,30 +12,60 @@ from typing import Any
 from alune.config import AluneConfig
 from alune.images import Trait
 
-_BG_DARK = "#0f1419"
-_BG_SURFACE = "#161d26"
-_BG_CARD = "#1d2633"
-_BG_INPUT = "#11171f"
-_BORDER = "#2a3441"
-_TEXT_PRIMARY = "#f0f4f8"
-_TEXT_MUTED = "#94a3b8"
-_GOLD = "#c89b3c"
-_BLUE = "#3b82f6"
-_BLUE_HOVER = "#2563eb"
-_GREEN = "#10b981"
-_GREEN_HOVER = "#059669"
-_RED = "#ef4444"
-_RED_HOVER = "#dc2626"
+_BG_BASE = "#0d1117"
+_BG_SIDEBAR = "#11161f"
+_BG_HEADER = "#131922"
+_BG_CARD = "#161c26"
+_BG_CARD_ALT = "#1c2330"
+_BG_INPUT = "#0d1219"
+_BORDER = "#252e3d"
+_TEXT = "#e6edf3"
+_TEXT_MUTED = "#8b949e"
+_ACCENT_BLUE = "#1d7afc"
+_ACCENT_BLUE_HOVER = "#1565d8"
+_ACCENT_NAV = "#18283e"
+_GOLD = "#e5c07b"
+_GREEN = "#2ea043"
+_RED = "#da3633"
+_RED_HOVER = "#b62324"
+
+
+class ToggleSwitch(tk.Canvas):  # pylint: disable=too-many-ancestors
+    """Custom pill toggle switch matching modern desktop UIs."""
+
+    def __init__(self, parent: tk.Widget, variable: tk.BooleanVar, command: Callable[[], None] | None = None):
+        super().__init__(parent, width=42, height=22, bg=_BG_CARD, highlightthickness=0, cursor="hand2")
+        self._var = variable
+        self._command = command
+        self.bind("<Button-1>", self._toggle)
+        self._var.trace_add("write", lambda *_a: self._draw())
+        self._draw()
+
+    def _toggle(self, _event=None):
+        self._var.set(not self._var.get())
+        if self._command is not None:
+            self._command()
+
+    def _draw(self):
+        self.delete("all")
+        on = self._var.get()
+        track_color = _ACCENT_BLUE if on else "#303846"
+        self.create_oval(1, 1, 21, 21, fill=track_color, outline=track_color)
+        self.create_oval(21, 1, 41, 21, fill=track_color, outline=track_color)
+        self.create_rectangle(11, 1, 31, 21, fill=track_color, outline=track_color)
+        knob_x = 23 if on else 3
+        self.create_oval(knob_x, 3, knob_x + 16, 19, fill="#ffffff", outline="#ffffff")
 
 
 class AluneUI:  # pylint: disable=too-many-instance-attributes,attribute-defined-outside-init
     """
-    Desktop UI with Pause/Resume, Stop, game counter, live logs, Trait selector, and full Settings tab.
+    Sidebar-navigated dark desktop UI for Alune with live logs, trait selector, and full settings.
     """
 
     def __init__(  # pylint: disable=too-many-arguments
         self,
         config: AluneConfig,
+        version: str,
         on_pause_toggle: Callable[[], None],
         on_stop: Callable[[], None],
         on_surrender_toggle: Callable[[bool], None] | None = None,
@@ -43,6 +73,7 @@ class AluneUI:  # pylint: disable=too-many-instance-attributes,attribute-defined
         on_settings_saved: Callable[[dict[str, Any]], None] | None = None,
     ):
         self._config = config
+        self._version = version
         self._on_pause_toggle = on_pause_toggle
         self._on_stop = on_stop
         self._on_surrender_toggle = on_surrender_toggle
@@ -51,17 +82,20 @@ class AluneUI:  # pylint: disable=too-many-instance-attributes,attribute-defined
         self._selected_traits: list[Trait] = list(config.get_traits())
         self._queue: queue.Queue[tuple[str, object]] = queue.Queue()
         self._stopping = False
+        self._icon_refs: list[tk.PhotoImage] = []
         self._preview_icons: list[tk.PhotoImage] = []
+        self._nav_buttons: dict[str, tk.Button] = {}
+        self._views: dict[str, tk.Frame] = {}
 
         self.root = tk.Tk()
-        self.root.title("Alune — TFT Automation")
-        self.root.geometry("920x620")
-        self.root.minsize(760, 500)
-        self.root.configure(bg=_BG_DARK)
+        self.root.title(f"Alune  v{version}")
+        self.root.geometry("980x640")
+        self.root.minsize(820, 520)
+        self.root.configure(bg=_BG_BASE)
         self.root.protocol("WM_DELETE_WINDOW", self._handle_stop)
 
         self._status_var = tk.StringVar(value="● Running")
-        self._games_var = tk.StringVar(value="Games Played: 0")
+        self._games_var = tk.StringVar(value="Games: 0")
         self._surrender_var = tk.BooleanVar(value=config.should_surrender())
         self._save_feedback_var = tk.StringVar(value="")
 
@@ -69,6 +103,7 @@ class AluneUI:  # pylint: disable=too-many-instance-attributes,attribute-defined
         self._configure_styles()
         self._build_layout()
         self._refresh_trait_preview()
+        self._switch_view("dashboard")
         self.root.after(100, self._process_queue)
 
     def _init_settings_vars(self):
@@ -90,366 +125,574 @@ class AluneUI:  # pylint: disable=too-many-instance-attributes,attribute-defined
     def _configure_styles(self):
         style = ttk.Style(self.root)
         style.theme_use("clam")
-        style.configure("TNotebook", background=_BG_DARK, borderwidth=0)
-        style.configure(
-            "TNotebook.Tab",
-            background=_BG_SURFACE,
-            foreground=_TEXT_MUTED,
-            padding=(16, 8),
-            font=("Segoe UI", 10, "bold"),
-            borderwidth=0,
-        )
-        style.map(
-            "TNotebook.Tab",
-            background=[("selected", _BG_CARD)],
-            foreground=[("selected", _GOLD)],
-        )
-        style.configure("Dark.TFrame", background=_BG_DARK)
         style.configure(
             "Dark.TCombobox",
             fieldbackground=_BG_INPUT,
-            background=_BG_CARD,
-            foreground=_TEXT_PRIMARY,
+            background=_BG_CARD_ALT,
+            foreground=_TEXT,
             bordercolor=_BORDER,
-            arrowcolor=_TEXT_PRIMARY,
+            arrowcolor=_TEXT,
         )
-        style.configure("TScrollbar", background=_BG_CARD, troughcolor=_BG_INPUT, bordercolor=_BG_DARK)
+        style.configure("TScrollbar", background=_BG_CARD_ALT, troughcolor=_BG_INPUT, bordercolor=_BG_BASE)
 
     def _build_layout(self):
         self._build_header()
 
-        notebook = ttk.Notebook(self.root)
-        notebook.pack(fill=tk.BOTH, expand=True, padx=14, pady=(8, 14))
+        body = tk.Frame(self.root, bg=_BG_BASE)
+        body.pack(fill=tk.BOTH, expand=True)
 
-        dashboard_tab = ttk.Frame(notebook, style="Dark.TFrame")
-        settings_tab = ttk.Frame(notebook, style="Dark.TFrame")
-        notebook.add(dashboard_tab, text="  Dashboard & Logs  ")
-        notebook.add(settings_tab, text="  Settings  ")
+        self._build_sidebar(body)
 
-        self._build_dashboard_tab(dashboard_tab)
-        self._build_settings_tab(settings_tab)
+        self._content_area = tk.Frame(body, bg=_BG_BASE, padx=16, pady=14)
+        self._content_area.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
+
+        self._views["dashboard"] = self._build_dashboard_view(self._content_area)
+        self._views["logs"] = self._build_logs_view(self._content_area)
+        self._views["traits"] = self._build_traits_view(self._content_area)
+        self._views["settings"] = self._build_settings_view(self._content_area)
 
     def _build_header(self):
-        header = tk.Frame(self.root, bg=_BG_SURFACE, padx=16, pady=12)
+        header = tk.Frame(self.root, bg=_BG_HEADER, height=54, padx=16, pady=10)
         header.pack(fill=tk.X)
+        header.pack_propagate(False)
 
-        brand_frame = tk.Frame(header, bg=_BG_SURFACE)
-        brand_frame.pack(side=tk.LEFT)
+        left = tk.Frame(header, bg=_BG_HEADER)
+        left.pack(side=tk.LEFT)
+
+        tk.Label(left, text="ALUNE", bg=_BG_HEADER, fg=_TEXT, font=("Segoe UI", 13, "bold")).pack(side=tk.LEFT)
         tk.Label(
-            brand_frame,
-            text="ALUNE",
-            bg=_BG_SURFACE,
-            fg=_GOLD,
-            font=("Segoe UI", 15, "bold"),
-        ).pack(side=tk.LEFT)
-        tk.Label(
-            brand_frame,
-            text="  TFT Mobile Bot",
-            bg=_BG_SURFACE,
+            left,
+            text=f"v{self._version}",
+            bg=_BG_CARD_ALT,
             fg=_TEXT_MUTED,
-            font=("Segoe UI", 10),
-        ).pack(side=tk.LEFT, pady=(3, 0))
-
-        right_frame = tk.Frame(header, bg=_BG_SURFACE)
-        right_frame.pack(side=tk.RIGHT)
+            padx=8,
+            pady=2,
+            font=("Segoe UI", 8, "bold"),
+        ).pack(side=tk.LEFT, padx=(10, 12))
 
         self._status_lbl = tk.Label(
-            right_frame,
+            left,
             textvariable=self._status_var,
             bg=_BG_CARD,
             fg=_GREEN,
             padx=10,
-            pady=4,
+            pady=3,
             font=("Segoe UI", 9, "bold"),
         )
-        self._status_lbl.pack(side=tk.LEFT, padx=(0, 10))
+        self._status_lbl.pack(side=tk.LEFT, padx=(0, 8))
 
         tk.Label(
-            right_frame,
+            left,
             textvariable=self._games_var,
             bg=_BG_CARD,
             fg=_GOLD,
             padx=10,
-            pady=4,
+            pady=3,
             font=("Segoe UI", 9, "bold"),
-        ).pack(side=tk.LEFT, padx=(0, 14))
+        ).pack(side=tk.LEFT)
+
+        right = tk.Frame(header, bg=_BG_HEADER)
+        right.pack(side=tk.RIGHT)
 
         self._pause_btn = tk.Button(
-            right_frame,
-            text="Pause",
-            width=10,
+            right,
+            text="Pause  (Alt+P)",
             command=self._handle_pause,
-            bg=_BLUE,
+            bg=_ACCENT_BLUE,
             fg="#ffffff",
-            activebackground=_BLUE_HOVER,
+            activebackground=_ACCENT_BLUE_HOVER,
             activeforeground="#ffffff",
             relief=tk.FLAT,
-            pady=4,
+            padx=14,
+            pady=5,
             font=("Segoe UI", 9, "bold"),
             cursor="hand2",
         )
         self._pause_btn.pack(side=tk.LEFT, padx=(0, 8))
 
         self._stop_btn = tk.Button(
-            right_frame,
+            right,
             text="Stop",
-            width=10,
             command=self._handle_stop,
             bg=_RED,
             fg="#ffffff",
             activebackground=_RED_HOVER,
             activeforeground="#ffffff",
             relief=tk.FLAT,
-            pady=4,
+            padx=14,
+            pady=5,
             font=("Segoe UI", 9, "bold"),
             cursor="hand2",
         )
         self._stop_btn.pack(side=tk.LEFT)
 
-    def _build_dashboard_tab(self, parent: ttk.Frame):
-        controls = tk.Frame(parent, bg=_BG_CARD, padx=12, pady=10, highlightbackground=_BORDER, highlightthickness=1)
-        controls.pack(fill=tk.X, pady=(8, 10))
+        tk.Frame(self.root, bg=_BORDER, height=1).pack(fill=tk.X)
 
-        self._traits_btn = tk.Button(
-            controls,
-            text=f"Select Traits ({len(self._selected_traits)})",
-            command=self._open_traits_dialog,
-            bg=_GOLD,
-            fg="#0f1419",
-            activebackground="#b0862e",
-            activeforeground="#0f1419",
-            relief=tk.FLAT,
-            padx=12,
-            pady=4,
-            font=("Segoe UI", 9, "bold"),
-            cursor="hand2",
-        )
-        self._traits_btn.pack(side=tk.LEFT, padx=(0, 10))
+    def _build_sidebar(self, parent: tk.Frame):
+        sidebar = tk.Frame(parent, bg=_BG_SIDEBAR, width=185, pady=12)
+        sidebar.pack(side=tk.LEFT, fill=tk.Y)
+        sidebar.pack_propagate(False)
 
-        self._trait_preview_frame = tk.Frame(controls, bg=_BG_CARD)
-        self._trait_preview_frame.pack(side=tk.LEFT, padx=(0, 14))
+        self._add_nav_section(sidebar, "RUN")
+        self._add_nav_item(sidebar, "dashboard", "  Dashboard")
+        self._add_nav_item(sidebar, "logs", "  Live Logs")
 
-        self._surrender_chk = tk.Checkbutton(
-            controls,
-            text="Early Surrender (3-5)",
-            variable=self._surrender_var,
-            command=self._handle_surrender_toggle,
-            bg=_BG_CARD,
-            fg=_TEXT_PRIMARY,
-            selectcolor=_BG_INPUT,
-            activebackground=_BG_CARD,
-            activeforeground="#ffffff",
-            font=("Segoe UI", 9, "bold"),
-            cursor="hand2",
-        )
-        self._surrender_chk.pack(side=tk.LEFT)
+        self._add_nav_section(sidebar, "GAME")
+        self._add_nav_item(sidebar, "traits", "  Traits (Set 19)")
 
-        tk.Button(
-            controls,
-            text="Clear Logs",
-            command=self._clear_logs,
-            bg=_BG_SURFACE,
+        spacer = tk.Frame(sidebar, bg=_BG_SIDEBAR)
+        spacer.pack(fill=tk.BOTH, expand=True)
+
+        tk.Frame(sidebar, bg=_BORDER, height=1).pack(fill=tk.X, padx=12, pady=6)
+        self._add_nav_item(sidebar, "settings", "  Settings")
+
+        tk.Frame(parent, bg=_BORDER, width=1).pack(side=tk.LEFT, fill=tk.Y)
+
+    def _add_nav_section(self, parent: tk.Frame, title: str):
+        tk.Label(
+            parent,
+            text=title,
+            bg=_BG_SIDEBAR,
             fg=_TEXT_MUTED,
+            anchor=tk.W,
+            padx=16,
+            pady=6,
+            font=("Segoe UI", 8, "bold"),
+        ).pack(fill=tk.X, pady=(6, 2))
+
+    def _add_nav_item(self, parent: tk.Frame, key: str, label: str):
+        btn = tk.Button(
+            parent,
+            text=label,
+            command=lambda k=key: self._switch_view(k),
+            bg=_BG_SIDEBAR,
+            fg=_TEXT_MUTED,
+            activebackground=_ACCENT_NAV,
+            activeforeground=_TEXT,
+            anchor=tk.W,
+            relief=tk.FLAT,
+            padx=14,
+            pady=8,
+            font=("Segoe UI", 10),
+            cursor="hand2",
+        )
+        btn.pack(fill=tk.X, padx=8, pady=2)
+        self._nav_buttons[key] = btn
+
+    def _switch_view(self, key: str):
+        for frame in self._views.values():
+            frame.pack_forget()
+        self._views[key].pack(fill=tk.BOTH, expand=True)
+
+        for k, btn in self._nav_buttons.items():
+            if k == key:
+                btn.configure(bg=_ACCENT_NAV, fg=_TEXT, font=("Segoe UI", 10, "bold"))
+            else:
+                btn.configure(bg=_BG_SIDEBAR, fg=_TEXT_MUTED, font=("Segoe UI", 10))
+
+    def _create_card(self, parent: tk.Frame, title: str) -> tk.Frame:
+        card = tk.Frame(
+            parent,
+            bg=_BG_CARD,
+            padx=16,
+            pady=14,
+            highlightbackground=_BORDER,
+            highlightthickness=1,
+        )
+        tk.Label(card, text=title, bg=_BG_CARD, fg=_TEXT, font=("Segoe UI", 11, "bold")).pack(anchor=tk.W, pady=(0, 10))
+        return card
+
+    def _add_toggle_row(  # pylint: disable=too-many-arguments
+        self,
+        parent: tk.Frame,
+        title: str,
+        subtitle: str,
+        variable: tk.BooleanVar,
+        command: Callable[[], None] | None = None,
+    ):
+        row = tk.Frame(parent, bg=_BG_CARD, pady=8)
+        row.pack(fill=tk.X)
+
+        text_col = tk.Frame(row, bg=_BG_CARD)
+        text_col.pack(side=tk.LEFT, fill=tk.X, expand=True, padx=(0, 12))
+        tk.Label(text_col, text=title, bg=_BG_CARD, fg=_TEXT, font=("Segoe UI", 10, "bold")).pack(anchor=tk.W)
+        tk.Label(text_col, text=subtitle, bg=_BG_CARD, fg=_TEXT_MUTED, font=("Segoe UI", 8)).pack(anchor=tk.W)
+
+        ToggleSwitch(row, variable, command=command).pack(side=tk.RIGHT)
+        tk.Frame(parent, bg=_BORDER, height=1).pack(fill=tk.X)
+
+    def _build_dashboard_view(self, parent: tk.Frame) -> tk.Frame:
+        view = tk.Frame(parent, bg=_BG_BASE)
+
+        cols = tk.Frame(view, bg=_BG_BASE)
+        cols.pack(fill=tk.BOTH, expand=True)
+        cols.columnconfigure(0, weight=1)
+        cols.columnconfigure(1, weight=1)
+        cols.rowconfigure(0, weight=1)
+
+        left_card = self._create_card(cols, "Quick Controls")
+        left_card.grid(row=0, column=0, sticky=tk.NSEW, padx=(0, 8))
+
+        self._add_toggle_row(
+            left_card,
+            "Early Surrender (3-5)",
+            "Automatically surrender at stage 3-5 for faster pass XP",
+            self._surrender_var,
+            command=self._handle_surrender_toggle,
+        )
+        self._add_toggle_row(
+            left_card,
+            "Screen Recording",
+            "Use live H.264 stream (restart required)",
+            self._var_screen_record,
+            command=self._save_settings,
+        )
+        self._add_toggle_row(
+            left_card,
+            "Prefer USB ADB",
+            "Connect via USB before TCP (restart required)",
+            self._var_adb_prefer_usb,
+            command=self._save_settings,
+        )
+
+        traits_box = tk.Frame(left_card, bg=_BG_CARD, pady=12)
+        traits_box.pack(fill=tk.X)
+        header_row = tk.Frame(traits_box, bg=_BG_CARD)
+        header_row.pack(fill=tk.X, pady=(0, 6))
+        self._traits_count_lbl = tk.Label(
+            header_row,
+            text=f"Selected Traits ({len(self._selected_traits)})",
+            bg=_BG_CARD,
+            fg=_TEXT,
+            font=("Segoe UI", 10, "bold"),
+        )
+        self._traits_count_lbl.pack(side=tk.LEFT)
+        tk.Button(
+            header_row,
+            text="Edit Traits",
+            command=lambda: self._switch_view("traits"),
+            bg=_BG_CARD_ALT,
+            fg=_ACCENT_BLUE,
             activebackground=_BORDER,
-            activeforeground=_TEXT_PRIMARY,
+            activeforeground=_TEXT,
             relief=tk.FLAT,
             padx=10,
+            pady=2,
+            font=("Segoe UI", 8, "bold"),
+            cursor="hand2",
+        ).pack(side=tk.RIGHT)
+
+        self._trait_preview_frame = tk.Frame(traits_box, bg=_BG_CARD)
+        self._trait_preview_frame.pack(fill=tk.X)
+
+        right_card = self._create_card(cols, "Recent Activity")
+        right_card.grid(row=0, column=1, sticky=tk.NSEW, padx=(8, 0))
+
+        self._dash_log_text = scrolledtext.ScrolledText(
+            right_card,
+            state=tk.DISABLED,
+            wrap=tk.WORD,
+            bg=_BG_INPUT,
+            fg=_TEXT,
+            relief=tk.FLAT,
+            padx=10,
+            pady=8,
+            font=("Consolas", 9),
+        )
+        self._dash_log_text.pack(fill=tk.BOTH, expand=True)
+        self._configure_log_tags(self._dash_log_text)
+        return view
+
+    def _build_logs_view(self, parent: tk.Frame) -> tk.Frame:
+        view = tk.Frame(parent, bg=_BG_BASE)
+
+        top = tk.Frame(view, bg=_BG_BASE)
+        top.pack(fill=tk.X, pady=(0, 10))
+        tk.Label(top, text="Live Logs", bg=_BG_BASE, fg=_TEXT, font=("Segoe UI", 13, "bold")).pack(side=tk.LEFT)
+        tk.Button(
+            top,
+            text="Clear Logs",
+            command=self._clear_logs,
+            bg=_BG_CARD_ALT,
+            fg=_TEXT_MUTED,
+            activebackground=_BORDER,
+            activeforeground=_TEXT,
+            relief=tk.FLAT,
+            padx=12,
             pady=4,
             font=("Segoe UI", 9),
             cursor="hand2",
         ).pack(side=tk.RIGHT)
 
-        log_card = tk.Frame(parent, bg=_BG_CARD, padx=2, pady=2, highlightbackground=_BORDER, highlightthickness=1)
-        log_card.pack(fill=tk.BOTH, expand=True)
+        card = tk.Frame(view, bg=_BG_CARD, padx=2, pady=2, highlightbackground=_BORDER, highlightthickness=1)
+        card.pack(fill=tk.BOTH, expand=True)
 
         self._log_text = scrolledtext.ScrolledText(
-            log_card,
+            card,
             state=tk.DISABLED,
             wrap=tk.WORD,
             bg=_BG_INPUT,
-            fg=_TEXT_PRIMARY,
-            insertbackground=_TEXT_PRIMARY,
+            fg=_TEXT,
             relief=tk.FLAT,
             padx=10,
             pady=8,
             font=("Consolas", 9),
         )
         self._log_text.pack(fill=tk.BOTH, expand=True)
-        self._log_text.tag_configure("INFO", foreground="#98c379")
-        self._log_text.tag_configure("WARNING", foreground="#e5c07b")
-        self._log_text.tag_configure("ERROR", foreground="#e06c75")
-        self._log_text.tag_configure("CRITICAL", foreground="#e06c75")
-        self._log_text.tag_configure("DEBUG", foreground="#61afef")
+        self._configure_log_tags(self._log_text)
+        return view
 
-    def _build_settings_tab(self, parent: ttk.Frame):  # pylint: disable=too-many-locals
-        grid = tk.Frame(parent, bg=_BG_DARK)
-        grid.pack(fill=tk.BOTH, expand=True, pady=(8, 0))
-        grid.columnconfigure(0, weight=1)
-        grid.columnconfigure(1, weight=1)
+    def _build_traits_view(self, parent: tk.Frame) -> tk.Frame:  # pylint: disable=too-many-locals,too-many-statements
+        view = tk.Frame(parent, bg=_BG_BASE)
 
-        gameplay_card = self._create_card(grid, "Gameplay Settings", 0, 0)
-        adb_card = self._create_card(grid, "ADB & Capture Settings", 0, 1)
+        top = tk.Frame(view, bg=_BG_BASE)
+        top.pack(fill=tk.X, pady=(0, 10))
+        tk.Label(top, text="Trait Selector", bg=_BG_BASE, fg=_TEXT, font=("Segoe UI", 13, "bold")).pack(side=tk.LEFT)
 
-        self._add_labeled_combo(gameplay_card, "Game Mode", self._var_game_mode, ["normal"], 0)
-        self._add_labeled_entry(gameplay_card, "Queue Timeout (s)", self._var_queue_timeout, 1)
-        self._add_labeled_entry(gameplay_card, "Surrender Delay (s)", self._var_surrender_delay, 2)
-
-        tk.Label(
-            gameplay_card,
-            text="Buy XP Chance (%)",
-            bg=_BG_CARD,
-            fg=_TEXT_MUTED,
-            font=("Segoe UI", 9),
-        ).grid(row=3, column=0, sticky=tk.W, pady=6)
-        xp_scale = tk.Scale(
-            gameplay_card,
-            from_=0,
-            to=100,
-            orient=tk.HORIZONTAL,
-            variable=self._var_buy_xp,
-            bg=_BG_CARD,
-            fg=_TEXT_PRIMARY,
-            troughcolor=_BG_INPUT,
-            highlightthickness=0,
-            length=180,
-        )
-        xp_scale.grid(row=3, column=1, sticky=tk.EW, pady=4)
-
-        self._add_card_checkbox(gameplay_card, "Early Surrender", self._var_surrender_var_proxy(), 4)
-        tk.Button(
-            gameplay_card,
-            text="Configure Traits...",
-            command=self._open_traits_dialog,
-            bg=_BG_SURFACE,
-            fg=_GOLD,
-            activebackground=_BORDER,
-            activeforeground=_GOLD,
+        search_var = tk.StringVar()
+        tk.Entry(
+            top,
+            textvariable=search_var,
+            bg=_BG_INPUT,
+            fg=_TEXT,
+            insertbackground=_TEXT,
             relief=tk.FLAT,
-            padx=12,
-            pady=5,
-            font=("Segoe UI", 9, "bold"),
-            cursor="hand2",
-        ).grid(row=5, column=0, columnspan=2, sticky=tk.W, pady=(10, 4))
-
-        self._add_labeled_entry(adb_card, "ADB Host", self._var_adb_host, 0)
-        self._add_labeled_entry(adb_card, "ADB Port", self._var_adb_port, 1)
-        self._add_labeled_entry(adb_card, "USB Serial (blank = auto)", self._var_adb_serial, 2)
-        self._add_labeled_combo(
-            adb_card,
-            "Log Level",
-            self._var_log_level,
-            ["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"],
-            3,
-        )
-        self._add_card_checkbox(adb_card, "Prefer USB ADB", self._var_adb_prefer_usb, 4)
-        self._add_card_checkbox(adb_card, "TCP Fallback", self._var_adb_tcp_fallback, 5)
-        self._add_card_checkbox(adb_card, "Use Screen Recording", self._var_screen_record, 6)
-
-        footer = tk.Frame(parent, bg=_BG_DARK, pady=10)
-        footer.pack(fill=tk.X)
-
-        tk.Label(
-            footer,
-            text="Note: ADB & Screen Recording changes apply after restarting Alune.",
-            bg=_BG_DARK,
-            fg=_TEXT_MUTED,
+            highlightbackground=_BORDER,
+            highlightthickness=1,
+            width=24,
             font=("Segoe UI", 9),
-        ).pack(side=tk.LEFT)
+        ).pack(side=tk.LEFT, padx=(16, 6), ipady=4)
+        tk.Label(top, text="Filter", bg=_BG_BASE, fg=_TEXT_MUTED, font=("Segoe UI", 8)).pack(side=tk.LEFT)
+
+        card = tk.Frame(view, bg=_BG_CARD, highlightbackground=_BORDER, highlightthickness=1)
+        card.pack(fill=tk.BOTH, expand=True)
+
+        canvas = tk.Canvas(card, bg=_BG_CARD, highlightthickness=0)
+        scrollbar = ttk.Scrollbar(card, orient=tk.VERTICAL, command=canvas.yview)
+        inner = tk.Frame(canvas, bg=_BG_CARD, padx=10, pady=8)
+        inner.bind("<Configure>", lambda _e: canvas.configure(scrollregion=canvas.bbox("all")))
+        canvas.create_window((0, 0), window=inner, anchor=tk.NW)
+        canvas.configure(yscrollcommand=scrollbar.set)
+        canvas.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
+        scrollbar.pack(side=tk.RIGHT, fill=tk.Y)
+
+        selected_set = set(self._selected_traits)
+        trait_vars: dict[Trait, tk.BooleanVar] = {}
+        set_widgets: list[tuple[tk.Label, list[tuple[Trait, tk.Checkbutton]]]] = []
+
+        for set_name, set_traits in Trait.get_traits_by_set().items():
+            set_label = tk.Label(
+                inner,
+                text=set_name,
+                bg=_BG_CARD_ALT,
+                fg=_GOLD,
+                anchor=tk.W,
+                padx=10,
+                pady=5,
+                font=("Segoe UI", 10, "bold"),
+            )
+            set_label.pack(fill=tk.X, pady=(4, 6))
+
+            grid_frame = tk.Frame(inner, bg=_BG_CARD)
+            grid_frame.pack(fill=tk.X, pady=(0, 8))
+            items: list[tuple[Trait, tk.Checkbutton]] = []
+
+            for idx, trait in enumerate(set_traits):
+                var = tk.BooleanVar(value=trait in selected_set)
+                try:
+                    icon = tk.PhotoImage(file=str(trait))
+                    self._icon_refs.append(icon)
+                except tk.TclError:
+                    icon = None
+
+                chk = tk.Checkbutton(
+                    grid_frame,
+                    text=f"  {trait.name.lower()}",
+                    image=icon,
+                    compound=tk.LEFT,
+                    variable=var,
+                    bg=_BG_CARD,
+                    fg=_TEXT,
+                    selectcolor=_BG_INPUT,
+                    activebackground=_BG_CARD,
+                    activeforeground="#ffffff",
+                    anchor=tk.W,
+                    width=180 if icon else 22,
+                    font=("Segoe UI", 9),
+                    cursor="hand2",
+                )
+                chk.grid(row=idx // 3, column=idx % 3, sticky=tk.W, padx=6, pady=3)
+                trait_vars[trait] = var
+                items.append((trait, chk))
+
+            set_widgets.append((set_label, items))
+
+        def filter_traits(*_args):
+            query = search_var.get().strip().lower()
+            for set_label, items in set_widgets:
+                set_label.pack_forget()
+                for _t, chk in items:
+                    chk.grid_forget()
+                matching = [(t, chk) for t, chk in items if not query or query in t.name.lower()]
+                if matching:
+                    set_label.pack(fill=tk.X, pady=(4, 6))
+                    for idx, (_t, chk) in enumerate(matching):
+                        chk.grid(row=idx // 3, column=idx % 3, sticky=tk.W, padx=6, pady=3)
+
+        search_var.trace_add("write", filter_traits)
+
+        footer = tk.Frame(view, bg=_BG_BASE, pady=10)
+        footer.pack(fill=tk.X)
+        feedback_lbl = tk.Label(footer, text="", bg=_BG_BASE, fg=_GREEN, font=("Segoe UI", 9, "bold"))
+        feedback_lbl.pack(side=tk.LEFT)
+
+        def save_traits():
+            chosen = [t for t, v in trait_vars.items() if v.get()]
+            if self._on_traits_changed is not None:
+                chosen = self._on_traits_changed(chosen)
+            self._selected_traits = list(chosen)
+            self._traits_count_lbl.configure(text=f"Selected Traits ({len(self._selected_traits)})")
+            self._refresh_trait_preview()
+            feedback_lbl.configure(text="Traits saved!")
+            self.root.after(2500, lambda: feedback_lbl.configure(text=""))
 
         tk.Button(
             footer,
-            text="Save Settings",
-            command=self._save_settings,
-            bg=_BLUE,
+            text="Save Traits",
+            command=save_traits,
+            bg=_ACCENT_BLUE,
             fg="#ffffff",
-            activebackground=_BLUE_HOVER,
-            activeforeground="#ffffff",
+            activebackground=_ACCENT_BLUE_HOVER,
             relief=tk.FLAT,
             padx=16,
             pady=6,
             font=("Segoe UI", 9, "bold"),
             cursor="hand2",
         ).pack(side=tk.RIGHT)
+        tk.Button(
+            footer,
+            text="Clear All",
+            command=lambda: [v.set(False) for v in trait_vars.values()],
+            bg=_BG_CARD_ALT,
+            fg=_TEXT_MUTED,
+            relief=tk.FLAT,
+            padx=12,
+            pady=6,
+            font=("Segoe UI", 9),
+            cursor="hand2",
+        ).pack(side=tk.RIGHT, padx=(0, 8))
+        return view
 
+    def _build_settings_view(self, parent: tk.Frame) -> tk.Frame:
+        view = tk.Frame(parent, bg=_BG_BASE)
+
+        cols = tk.Frame(view, bg=_BG_BASE)
+        cols.pack(fill=tk.BOTH, expand=True)
+        cols.columnconfigure(0, weight=1)
+        cols.columnconfigure(1, weight=1)
+
+        gameplay = self._create_card(cols, "Gameplay Settings")
+        gameplay.grid(row=0, column=0, sticky=tk.NSEW, padx=(0, 8))
+
+        self._add_setting_combo(gameplay, "Game Mode", self._var_game_mode, ["normal"])
+        self._add_setting_entry(gameplay, "Queue Timeout (s)", self._var_queue_timeout)
+        self._add_setting_entry(gameplay, "Surrender Random Delay (s)", self._var_surrender_delay)
+
+        xp_row = tk.Frame(gameplay, bg=_BG_CARD, pady=6)
+        xp_row.pack(fill=tk.X)
+        tk.Label(xp_row, text="Buy XP Chance (%)", bg=_BG_CARD, fg=_TEXT_MUTED, font=("Segoe UI", 9)).pack(side=tk.LEFT)
+        tk.Scale(
+            xp_row,
+            from_=0,
+            to=100,
+            orient=tk.HORIZONTAL,
+            variable=self._var_buy_xp,
+            bg=_BG_CARD,
+            fg=_TEXT,
+            troughcolor=_BG_INPUT,
+            highlightthickness=0,
+            length=160,
+        ).pack(side=tk.RIGHT)
+
+        adb = self._create_card(cols, "ADB & System Settings")
+        adb.grid(row=0, column=1, sticky=tk.NSEW, padx=(8, 0))
+
+        self._add_setting_entry(adb, "ADB Host", self._var_adb_host)
+        self._add_setting_entry(adb, "ADB Port", self._var_adb_port)
+        self._add_setting_entry(adb, "USB Serial (blank = auto)", self._var_adb_serial)
+        self._add_setting_combo(
+            adb, "Log Level", self._var_log_level, ["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"]
+        )
+        self._add_toggle_row(adb, "TCP Fallback", "Fall back to TCP if USB fails", self._var_adb_tcp_fallback)
+
+        footer = tk.Frame(view, bg=_BG_BASE, pady=12)
+        footer.pack(fill=tk.X)
+        tk.Label(
+            footer,
+            text="ADB & Screen Recording changes apply after restarting Alune.",
+            bg=_BG_BASE,
+            fg=_TEXT_MUTED,
+            font=("Segoe UI", 8),
+        ).pack(side=tk.LEFT)
+        tk.Button(
+            footer,
+            text="Save Settings",
+            command=self._save_settings,
+            bg=_ACCENT_BLUE,
+            fg="#ffffff",
+            activebackground=_ACCENT_BLUE_HOVER,
+            relief=tk.FLAT,
+            padx=16,
+            pady=6,
+            font=("Segoe UI", 9, "bold"),
+            cursor="hand2",
+        ).pack(side=tk.RIGHT)
         tk.Label(
             footer,
             textvariable=self._save_feedback_var,
-            bg=_BG_DARK,
+            bg=_BG_BASE,
             fg=_GREEN,
             font=("Segoe UI", 9, "bold"),
         ).pack(side=tk.RIGHT, padx=(0, 12))
+        return view
 
-    def _var_surrender_var_proxy(self):
-        return self._surrender_var
-
-    def _create_card(self, parent: tk.Frame, title: str, row: int, col: int) -> tk.Frame:
-        outer = tk.Frame(
-            parent,
-            bg=_BG_CARD,
-            padx=14,
-            pady=12,
-            highlightbackground=_BORDER,
-            highlightthickness=1,
-        )
-        outer.grid(row=row, column=col, sticky=tk.NSEW, padx=6, pady=4)
-        outer.columnconfigure(1, weight=1)
-        tk.Label(
-            outer,
-            text=title,
-            bg=_BG_CARD,
-            fg=_GOLD,
-            font=("Segoe UI", 10, "bold"),
-        ).grid(row=0, column=0, columnspan=2, sticky=tk.W, pady=(0, 10))
-        body = tk.Frame(outer, bg=_BG_CARD)
-        body.grid(row=1, column=0, columnspan=2, sticky=tk.NSEW)
-        body.columnconfigure(1, weight=1)
-        return body
-
-    def _add_labeled_entry(self, parent: tk.Frame, label: str, var: tk.StringVar, row: int):
-        tk.Label(parent, text=label, bg=_BG_CARD, fg=_TEXT_MUTED, font=("Segoe UI", 9)).grid(
-            row=row, column=0, sticky=tk.W, pady=6, padx=(0, 10)
-        )
+    def _add_setting_entry(self, parent: tk.Frame, label: str, var: tk.StringVar):
+        row = tk.Frame(parent, bg=_BG_CARD, pady=6)
+        row.pack(fill=tk.X)
+        tk.Label(row, text=label, bg=_BG_CARD, fg=_TEXT_MUTED, font=("Segoe UI", 9)).pack(side=tk.LEFT)
         tk.Entry(
-            parent,
+            row,
             textvariable=var,
             bg=_BG_INPUT,
-            fg=_TEXT_PRIMARY,
-            insertbackground=_TEXT_PRIMARY,
+            fg=_TEXT,
+            insertbackground=_TEXT,
             relief=tk.FLAT,
             highlightbackground=_BORDER,
             highlightthickness=1,
+            width=20,
             font=("Segoe UI", 9),
-        ).grid(row=row, column=1, sticky=tk.EW, pady=6, ipady=4)
+        ).pack(side=tk.RIGHT, ipady=3)
 
-    def _add_labeled_combo(  # pylint: disable=too-many-arguments
-        self, parent: tk.Frame, label: str, var: tk.StringVar, values: list[str], row: int
-    ):
-        tk.Label(parent, text=label, bg=_BG_CARD, fg=_TEXT_MUTED, font=("Segoe UI", 9)).grid(
-            row=row, column=0, sticky=tk.W, pady=6, padx=(0, 10)
-        )
-        combo = ttk.Combobox(
-            parent,
+    def _add_setting_combo(self, parent: tk.Frame, label: str, var: tk.StringVar, values: list[str]):
+        row = tk.Frame(parent, bg=_BG_CARD, pady=6)
+        row.pack(fill=tk.X)
+        tk.Label(row, text=label, bg=_BG_CARD, fg=_TEXT_MUTED, font=("Segoe UI", 9)).pack(side=tk.LEFT)
+        ttk.Combobox(
+            row,
             textvariable=var,
             values=values,
             state="readonly",
             style="Dark.TCombobox",
+            width=18,
             font=("Segoe UI", 9),
-        )
-        combo.grid(row=row, column=1, sticky=tk.EW, pady=6)
+        ).pack(side=tk.RIGHT)
 
-    def _add_card_checkbox(self, parent: tk.Frame, label: str, var: tk.BooleanVar, row: int):
-        tk.Checkbutton(
-            parent,
-            text=label,
-            variable=var,
-            bg=_BG_CARD,
-            fg=_TEXT_PRIMARY,
-            selectcolor=_BG_INPUT,
-            activebackground=_BG_CARD,
-            activeforeground="#ffffff",
-            font=("Segoe UI", 9),
-            cursor="hand2",
-        ).grid(row=row, column=0, columnspan=2, sticky=tk.W, pady=4)
+    def _configure_log_tags(self, widget: scrolledtext.ScrolledText):
+        widget.tag_configure("INFO", foreground="#98c379")
+        widget.tag_configure("WARNING", foreground="#e5c07b")
+        widget.tag_configure("ERROR", foreground="#e06c75")
+        widget.tag_configure("CRITICAL", foreground="#e06c75")
+        widget.tag_configure("DEBUG", foreground="#61afef")
 
     def _refresh_trait_preview(self):
         for widget in self._trait_preview_frame.winfo_children():
@@ -503,12 +746,13 @@ class AluneUI:  # pylint: disable=too-many-instance-attributes,attribute-defined
         if self._on_settings_saved is not None:
             self._on_settings_saved(payload)
         self._save_feedback_var.set("Settings saved!")
-        self.root.after(3000, lambda: self._save_feedback_var.set(""))
+        self.root.after(2500, lambda: self._save_feedback_var.set(""))
 
     def _clear_logs(self):
-        self._log_text.configure(state=tk.NORMAL)
-        self._log_text.delete("1.0", tk.END)
-        self._log_text.configure(state=tk.DISABLED)
+        for widget in (self._log_text, self._dash_log_text):
+            widget.configure(state=tk.NORMAL)
+            widget.delete("1.0", tk.END)
+            widget.configure(state=tk.DISABLED)
 
     def _handle_pause(self):
         self._on_pause_toggle()
@@ -516,147 +760,6 @@ class AluneUI:  # pylint: disable=too-many-instance-attributes,attribute-defined
     def _handle_surrender_toggle(self):
         if self._on_surrender_toggle is not None:
             self._on_surrender_toggle(self._surrender_var.get())
-
-    def _open_traits_dialog(self):  # pylint: disable=too-many-locals,too-many-statements
-        dialog = tk.Toplevel(self.root)
-        dialog.title("Select Traits")
-        dialog.geometry("380x480")
-        dialog.configure(bg=_BG_DARK)
-        dialog.transient(self.root)
-        dialog.grab_set()
-
-        search_var = tk.StringVar()
-        search_frame = tk.Frame(dialog, bg=_BG_SURFACE, padx=10, pady=8)
-        search_frame.pack(fill=tk.X)
-        tk.Label(search_frame, text="Search:", bg=_BG_SURFACE, fg=_TEXT_MUTED, font=("Segoe UI", 9)).pack(side=tk.LEFT)
-        tk.Entry(
-            search_frame,
-            textvariable=search_var,
-            bg=_BG_INPUT,
-            fg=_TEXT_PRIMARY,
-            insertbackground=_TEXT_PRIMARY,
-            relief=tk.FLAT,
-        ).pack(side=tk.LEFT, fill=tk.X, expand=True, padx=(8, 0), ipady=3)
-
-        list_container = tk.Frame(dialog, bg=_BG_DARK)
-        list_container.pack(fill=tk.BOTH, expand=True, padx=10, pady=8)
-
-        canvas = tk.Canvas(list_container, bg=_BG_CARD, highlightthickness=0)
-        scrollbar = ttk.Scrollbar(list_container, orient=tk.VERTICAL, command=canvas.yview)
-        inner_frame = tk.Frame(canvas, bg=_BG_CARD)
-        inner_frame.bind("<Configure>", lambda _e: canvas.configure(scrollregion=canvas.bbox("all")))
-        canvas.create_window((0, 0), window=inner_frame, anchor=tk.NW)
-        canvas.configure(yscrollcommand=scrollbar.set)
-        canvas.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
-        scrollbar.pack(side=tk.RIGHT, fill=tk.Y)
-
-        selected_set = set(self._selected_traits)
-        trait_vars: dict[Trait, tk.BooleanVar] = {}
-        set_widgets: list[tuple[tk.Label, list[tuple[Trait, tk.Checkbutton]]]] = []
-        icon_refs: list[tk.PhotoImage] = []
-
-        for set_name, set_traits in Trait.get_traits_by_set().items():
-            set_label = tk.Label(
-                inner_frame,
-                text=set_name,
-                bg=_BG_SURFACE,
-                fg=_GOLD,
-                anchor=tk.W,
-                padx=8,
-                pady=4,
-                font=("Segoe UI", 9, "bold"),
-            )
-            set_label.pack(fill=tk.X, pady=(4, 2))
-            items: list[tuple[Trait, tk.Checkbutton]] = []
-
-            for trait in set_traits:
-                var = tk.BooleanVar(value=trait in selected_set)
-                try:
-                    icon = tk.PhotoImage(file=str(trait))
-                    icon_refs.append(icon)
-                except tk.TclError:
-                    icon = None
-
-                chk = tk.Checkbutton(
-                    inner_frame,
-                    text=f" {trait.name.lower()}",
-                    image=icon,
-                    compound=tk.LEFT,
-                    variable=var,
-                    bg=_BG_CARD,
-                    fg=_TEXT_PRIMARY,
-                    selectcolor=_BG_INPUT,
-                    activebackground=_BG_CARD,
-                    activeforeground="#ffffff",
-                    anchor=tk.W,
-                    font=("Segoe UI", 9),
-                )
-                chk.pack(fill=tk.X, padx=6, pady=2)
-                trait_vars[trait] = var
-                items.append((trait, chk))
-
-            set_widgets.append((set_label, items))
-
-        dialog._icon_refs = icon_refs  # pylint: disable=protected-access
-
-        def filter_traits(*_args):
-            query = search_var.get().strip().lower()
-            for set_label, items in set_widgets:
-                set_label.pack_forget()
-                for _trait, chk in items:
-                    chk.pack_forget()
-            for set_label, items in set_widgets:
-                matching = [(t, chk) for t, chk in items if not query or query in t.name.lower()]
-                if matching:
-                    set_label.pack(fill=tk.X, pady=(4, 2))
-                    for _trait, chk in matching:
-                        chk.pack(fill=tk.X, padx=6, pady=2)
-
-        search_var.trace_add("write", filter_traits)
-
-        btn_frame = tk.Frame(dialog, bg=_BG_SURFACE, padx=10, pady=8)
-        btn_frame.pack(fill=tk.X)
-
-        def clear_all():
-            for var in trait_vars.values():
-                var.set(False)
-
-        def save_traits():
-            chosen = [trait for trait, var in trait_vars.items() if var.get()]
-            if self._on_traits_changed is not None:
-                chosen = self._on_traits_changed(chosen)
-            self._selected_traits = list(chosen)
-            self._traits_btn.configure(text=f"Select Traits ({len(self._selected_traits)})")
-            self._refresh_trait_preview()
-            dialog.destroy()
-
-        tk.Button(
-            btn_frame,
-            text="Clear",
-            command=clear_all,
-            bg=_BG_CARD,
-            fg=_TEXT_PRIMARY,
-            relief=tk.FLAT,
-            padx=10,
-        ).pack(side=tk.LEFT)
-        tk.Button(
-            btn_frame,
-            text="Cancel",
-            command=dialog.destroy,
-            bg=_BG_CARD,
-            fg=_TEXT_PRIMARY,
-            relief=tk.FLAT,
-            padx=10,
-        ).pack(side=tk.RIGHT, padx=(6, 0))
-        tk.Button(
-            btn_frame,
-            text="Save",
-            command=save_traits,
-            bg=_BLUE,
-            fg="#ffffff",
-            relief=tk.FLAT,
-            padx=12,
-        ).pack(side=tk.RIGHT)
 
     def _handle_stop(self):
         if self._stopping:
@@ -667,6 +770,8 @@ class AluneUI:  # pylint: disable=too-many-instance-attributes,attribute-defined
         self._status_var.set("● Stopping")
         self._status_lbl.configure(fg=_RED)
         self._on_stop()
+        # Ensure the UI never hangs indefinitely if ADB cleanup stalls.
+        self.root.after(4500, self.close)
 
     def _process_queue(self):
         while not self._queue.empty():
@@ -675,28 +780,32 @@ class AluneUI:  # pylint: disable=too-many-instance-attributes,attribute-defined
                 level, message = payload
                 self._append_log_line(level, message)
             elif kind == "games":
-                self._games_var.set(f"Games Played: {payload}")
+                self._games_var.set(f"Games: {payload}")
             elif kind == "paused":
                 if payload:
-                    self._pause_btn.configure(text="Resume", bg=_GREEN, activebackground=_GREEN_HOVER)
+                    self._pause_btn.configure(text="Resume  (Alt+P)", bg=_GREEN, activebackground="#238636")
                     self._status_var.set("● Paused")
                     self._status_lbl.configure(fg=_GOLD)
                 else:
-                    self._pause_btn.configure(text="Pause", bg=_BLUE, activebackground=_BLUE_HOVER)
+                    self._pause_btn.configure(
+                        text="Pause  (Alt+P)", bg=_ACCENT_BLUE, activebackground=_ACCENT_BLUE_HOVER
+                    )
                     self._status_var.set("● Running")
                     self._status_lbl.configure(fg=_GREEN)
             elif kind == "close":
-                self.root.destroy()
+                if self.root.winfo_exists():
+                    self.root.destroy()
                 return
 
         self.root.after(100, self._process_queue)
 
     def _append_log_line(self, level: str, message: str):
-        self._log_text.configure(state=tk.NORMAL)
         tag = level if level in {"INFO", "WARNING", "ERROR", "CRITICAL", "DEBUG"} else "INFO"
-        self._log_text.insert(tk.END, message, tag)
-        self._log_text.see(tk.END)
-        self._log_text.configure(state=tk.DISABLED)
+        for widget in (self._log_text, self._dash_log_text):
+            widget.configure(state=tk.NORMAL)
+            widget.insert(tk.END, message, tag)
+            widget.see(tk.END)
+            widget.configure(state=tk.DISABLED)
 
     def log_sink(self, message):
         """Loguru sink that forwards formatted log records to the UI."""

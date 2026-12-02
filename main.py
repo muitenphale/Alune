@@ -169,7 +169,7 @@ async def handle_exit(adb_instance: ADB):
         await adb_instance.close()
 
 
-async def main(
+async def main(  # pylint: disable=too-many-branches
     ui: AluneUI | None = None,
     controller: _BotController | None = None,
     config: AluneConfig | None = None,
@@ -186,16 +186,18 @@ async def main(
     if config.get_log_level() != "DEBUG":
         # Loguru does not have a setLevel method since it works different from traditional loggers.
         # This removes the default logger and re-adds it at a new level.
-        logger.remove(0)
-        logger.add(
-            sys.stderr,
-            format=(
-                "<green>{time:YYYY-MM-DD HH:mm:ss.SSS}</green> | "
-                "<level>{level: <8}</level> - "
-                "<level>{message}</level>"
-            ),
-            level=config.get_log_level(),
-        )
+        with contextlib.suppress(ValueError):
+            logger.remove(0)
+        if sys.stderr is not None:
+            logger.add(
+                sys.stderr,
+                format=(
+                    "<green>{time:YYYY-MM-DD HH:mm:ss.SSS}</green> | "
+                    "<level>{level: <8}</level> - "
+                    "<level>{message}</level>"
+                ),
+                level=config.get_log_level(),
+            )
 
     if ui is not None:
         logger.add(ui.log_sink, level=config.get_log_level())
@@ -242,14 +244,16 @@ async def main(
         try:
             await loop_disconnect_wrapper(adb_instance, config, ui=ui, controller=controller)
         except (KeyboardInterrupt, asyncio.CancelledError):
-            await handle_exit(adb_instance)
+            with contextlib.suppress(asyncio.TimeoutError, Exception):
+                await asyncio.wait_for(handle_exit(adb_instance), timeout=4.0)
             logger.info("Thanks for using Alune, see you next time!")
         except Exception as e:  # pylint: disable=broad-exception-caught
             logger.exception(e)
             logger.warning(
                 "Due to an error, we are exiting Alune in 10 seconds. You can find all logs in alune-output/logs."
             )
-            await handle_exit(adb_instance)
+            with contextlib.suppress(asyncio.TimeoutError, Exception):
+                await asyncio.wait_for(handle_exit(adb_instance), timeout=4.0)
             await asyncio.sleep(10)
     finally:
         if ui is not None:
@@ -286,6 +290,7 @@ def _run_with_ui():
 
     ui = AluneUI(
         config=config,
+        version=importlib.metadata.version("Alune"),
         on_pause_toggle=on_pause_toggle,
         on_stop=on_stop,
         on_surrender_toggle=on_surrender_toggle,
@@ -301,7 +306,7 @@ def _run_with_ui():
     bot_thread = threading.Thread(target=lambda: asyncio.run(runner()), daemon=True)
     bot_thread.start()
     ui.run()
-    bot_thread.join(timeout=5)
+    bot_thread.join(timeout=1.5)
 
 
 if __name__ == "__main__":
