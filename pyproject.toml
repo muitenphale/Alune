@@ -45,6 +45,7 @@ py-modules = ["alune"]
 
 [tool.black]
 line-length = 120
+target-version = ["py312"]
 
 [tool.isort]
 profile = "black"

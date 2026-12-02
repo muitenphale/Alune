@@ -7,5 +7,5 @@ generated-members=cv2.*
 [MISCELLANEOUS]
 notes=FIXME
 
-[tool.pylint.code_style]
+[FORMAT]
 max-line-length = 120

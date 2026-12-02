@@ -8,31 +8,42 @@ from tkinter import scrolledtext
 from tkinter import ttk
 import tkinter as tk
 
+from alune.images import Trait
+
 
 class AluneUI:  # pylint: disable=too-many-instance-attributes
     """
-    Lightweight desktop window with Pause/Resume, Stop, game counter, and live log viewer.
+    Lightweight desktop window with Pause/Resume, Stop, Early Surrender toggle,
+    Trait selector, game counter, and live log viewer.
     """
 
-    def __init__(
+    def __init__(  # pylint: disable=too-many-arguments
         self,
         on_pause_toggle: Callable[[], None],
         on_stop: Callable[[], None],
+        initial_surrender_early: bool = False,
+        initial_traits: list[Trait] | None = None,
+        on_surrender_toggle: Callable[[bool], None] | None = None,
+        on_traits_changed: Callable[[list[Trait]], list[Trait]] | None = None,
     ):
         self._on_pause_toggle = on_pause_toggle
         self._on_stop = on_stop
+        self._on_surrender_toggle = on_surrender_toggle
+        self._on_traits_changed = on_traits_changed
+        self._selected_traits: list[Trait] = list(initial_traits or Trait.get_default_traits())
         self._queue: queue.Queue[tuple[str, object]] = queue.Queue()
         self._stopping = False
 
         self.root = tk.Tk()
         self.root.title("Alune")
-        self.root.geometry("760x480")
-        self.root.minsize(600, 360)
+        self.root.geometry("820x520")
+        self.root.minsize(640, 380)
         self.root.configure(bg="#181a1f")
         self.root.protocol("WM_DELETE_WINDOW", self._handle_stop)
 
         self._status_var = tk.StringVar(value="Status: Running")
         self._games_var = tk.StringVar(value="Games Played: 0")
+        self._surrender_var = tk.BooleanVar(value=initial_surrender_early)
 
         self._build_layout()
         self.root.after(100, self._process_queue)
@@ -44,7 +55,7 @@ class AluneUI:  # pylint: disable=too-many-instance-attributes
         self._pause_btn = tk.Button(
             top_frame,
             text="Pause",
-            width=12,
+            width=10,
             command=self._handle_pause,
             bg="#3b82f6",
             fg="#ffffff",
@@ -59,7 +70,7 @@ class AluneUI:  # pylint: disable=too-many-instance-attributes
         self._stop_btn = tk.Button(
             top_frame,
             text="Stop",
-            width=12,
+            width=10,
             command=self._handle_stop,
             bg="#ef4444",
             fg="#ffffff",
@@ -69,7 +80,37 @@ class AluneUI:  # pylint: disable=too-many-instance-attributes
             font=("Segoe UI", 10, "bold"),
             cursor="hand2",
         )
-        self._stop_btn.pack(side=tk.LEFT)
+        self._stop_btn.pack(side=tk.LEFT, padx=(0, 12))
+
+        self._traits_btn = tk.Button(
+            top_frame,
+            text=f"Traits ({len(self._selected_traits)})",
+            command=self._open_traits_dialog,
+            bg="#3e4451",
+            fg="#ffffff",
+            activebackground="#4b5263",
+            activeforeground="#ffffff",
+            relief=tk.FLAT,
+            padx=10,
+            font=("Segoe UI", 9, "bold"),
+            cursor="hand2",
+        )
+        self._traits_btn.pack(side=tk.LEFT, padx=(0, 12))
+
+        self._surrender_chk = tk.Checkbutton(
+            top_frame,
+            text="Early Surrender",
+            variable=self._surrender_var,
+            command=self._handle_surrender_toggle,
+            bg="#21252b",
+            fg="#dcdfe4",
+            selectcolor="#181a1f",
+            activebackground="#21252b",
+            activeforeground="#ffffff",
+            font=("Segoe UI", 9),
+            cursor="hand2",
+        )
+        self._surrender_chk.pack(side=tk.LEFT)
 
         stats_frame = tk.Frame(top_frame, bg="#21252b")
         stats_frame.pack(side=tk.RIGHT)
@@ -114,6 +155,119 @@ class AluneUI:  # pylint: disable=too-many-instance-attributes
 
     def _handle_pause(self):
         self._on_pause_toggle()
+
+    def _handle_surrender_toggle(self):
+        if self._on_surrender_toggle is not None:
+            self._on_surrender_toggle(self._surrender_var.get())
+
+    def _open_traits_dialog(self):  # pylint: disable=too-many-locals
+        dialog = tk.Toplevel(self.root)
+        dialog.title("Select Traits")
+        dialog.geometry("360x460")
+        dialog.configure(bg="#181a1f")
+        dialog.transient(self.root)
+        dialog.grab_set()
+
+        search_var = tk.StringVar()
+        search_frame = tk.Frame(dialog, bg="#21252b", padx=10, pady=8)
+        search_frame.pack(fill=tk.X)
+        tk.Label(search_frame, text="Search:", bg="#21252b", fg="#abb2bf", font=("Segoe UI", 9)).pack(side=tk.LEFT)
+        search_entry = tk.Entry(
+            search_frame,
+            textvariable=search_var,
+            bg="#181a1f",
+            fg="#dcdfe4",
+            insertbackground="#dcdfe4",
+            relief=tk.FLAT,
+        )
+        search_entry.pack(side=tk.LEFT, fill=tk.X, expand=True, padx=(8, 0))
+
+        list_container = tk.Frame(dialog, bg="#181a1f")
+        list_container.pack(fill=tk.BOTH, expand=True, padx=10, pady=8)
+
+        canvas = tk.Canvas(list_container, bg="#1e222a", highlightthickness=0)
+        scrollbar = ttk.Scrollbar(list_container, orient=tk.VERTICAL, command=canvas.yview)
+        inner_frame = tk.Frame(canvas, bg="#1e222a")
+        inner_frame.bind("<Configure>", lambda _e: canvas.configure(scrollregion=canvas.bbox("all")))
+        canvas.create_window((0, 0), window=inner_frame, anchor=tk.NW)
+        canvas.configure(yscrollcommand=scrollbar.set)
+        canvas.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
+        scrollbar.pack(side=tk.RIGHT, fill=tk.Y)
+
+        selected_set = set(self._selected_traits)
+        trait_vars: dict[Trait, tk.BooleanVar] = {}
+        trait_widgets: list[tuple[Trait, tk.Checkbutton]] = []
+
+        for trait in sorted(Trait, key=lambda t: t.name):
+            var = tk.BooleanVar(value=trait in selected_set)
+            chk = tk.Checkbutton(
+                inner_frame,
+                text=trait.name.lower(),
+                variable=var,
+                bg="#1e222a",
+                fg="#dcdfe4",
+                selectcolor="#181a1f",
+                activebackground="#1e222a",
+                activeforeground="#ffffff",
+                anchor=tk.W,
+                font=("Segoe UI", 9),
+            )
+            chk.pack(fill=tk.X, padx=6, pady=2)
+            trait_vars[trait] = var
+            trait_widgets.append((trait, chk))
+
+        def filter_traits(*_args):
+            query = search_var.get().strip().lower()
+            for trait, chk in trait_widgets:
+                chk.pack_forget()
+            for trait, chk in trait_widgets:
+                if not query or query in trait.name.lower():
+                    chk.pack(fill=tk.X, padx=6, pady=2)
+
+        search_var.trace_add("write", filter_traits)
+
+        btn_frame = tk.Frame(dialog, bg="#21252b", padx=10, pady=8)
+        btn_frame.pack(fill=tk.X)
+
+        def clear_all():
+            for var in trait_vars.values():
+                var.set(False)
+
+        def save_traits():
+            chosen = [trait for trait, var in trait_vars.items() if var.get()]
+            if self._on_traits_changed is not None:
+                chosen = self._on_traits_changed(chosen)
+            self._selected_traits = list(chosen)
+            self._traits_btn.configure(text=f"Traits ({len(self._selected_traits)})")
+            dialog.destroy()
+
+        tk.Button(
+            btn_frame,
+            text="Clear",
+            command=clear_all,
+            bg="#3e4451",
+            fg="#ffffff",
+            relief=tk.FLAT,
+            padx=10,
+        ).pack(side=tk.LEFT)
+        tk.Button(
+            btn_frame,
+            text="Cancel",
+            command=dialog.destroy,
+            bg="#3e4451",
+            fg="#ffffff",
+            relief=tk.FLAT,
+            padx=10,
+        ).pack(side=tk.RIGHT, padx=(6, 0))
+        tk.Button(
+            btn_frame,
+            text="Save",
+            command=save_traits,
+            bg="#3b82f6",
+            fg="#ffffff",
+            relief=tk.FLAT,
+            padx=12,
+        ).pack(side=tk.RIGHT)
 
     def _handle_stop(self):
         if self._stopping:

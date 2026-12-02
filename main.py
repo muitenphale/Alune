@@ -169,7 +169,11 @@ async def handle_exit(adb_instance: ADB):
         await adb_instance.close()
 
 
-async def main(ui: AluneUI | None = None, controller: _BotController | None = None):
+async def main(
+    ui: AluneUI | None = None,
+    controller: _BotController | None = None,
+    config: AluneConfig | None = None,
+):
     """
     Main method, loads ADB connection, checks if the phone is ready to be used and
     finally loops the main app loop in a device disconnect catch wrapper.
@@ -178,7 +182,7 @@ async def main(ui: AluneUI | None = None, controller: _BotController | None = No
     os.makedirs(logs_path, exist_ok=True)
     logger.add(logs_path + "/{time}.log", level="DEBUG", retention=10)
 
-    config = AluneConfig()
+    config = config or AluneConfig()
     if config.get_log_level() != "DEBUG":
         # Loguru does not have a setLevel method since it works different from traditional loggers.
         # This removes the default logger and re-adds it at a new level.
@@ -254,6 +258,7 @@ async def main(ui: AluneUI | None = None, controller: _BotController | None = No
 
 def _run_with_ui():
     """Start the Tkinter UI on the main thread and the async bot in a background thread."""
+    config = AluneConfig()
     controller = _BotController()
 
     def on_pause_toggle():
@@ -266,12 +271,28 @@ def _run_with_ui():
         if controller.loop is not None and controller.task is not None:
             controller.loop.call_soon_threadsafe(controller.task.cancel)
 
-    ui = AluneUI(on_pause_toggle=on_pause_toggle, on_stop=on_stop)
+    def on_surrender_toggle(enabled: bool):
+        config.set_surrender_early(enabled)
+        logger.info(f"Early surrender {'enabled' if enabled else 'disabled'}.")
+
+    def on_traits_changed(selected_traits):
+        updated = config.set_traits(selected_traits)
+        logger.info(f"Updated traits: {[t.name.lower() for t in updated]}")
+        return updated
+
+    ui = AluneUI(
+        on_pause_toggle=on_pause_toggle,
+        on_stop=on_stop,
+        initial_surrender_early=config.should_surrender(),
+        initial_traits=config.get_traits(),
+        on_surrender_toggle=on_surrender_toggle,
+        on_traits_changed=on_traits_changed,
+    )
 
     async def runner():
         controller.loop = asyncio.get_running_loop()
         controller.task = asyncio.current_task()
-        await main(ui=ui, controller=controller)
+        await main(ui=ui, controller=controller, config=config)
 
     bot_thread = threading.Thread(target=lambda: asyncio.run(runner()), daemon=True)
     bot_thread.start()

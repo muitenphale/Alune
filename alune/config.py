@@ -28,9 +28,11 @@ class AluneConfig:
         storage path to memory and updates the configuration if necessary.
         """
         yaml = YAML()
+        self._yaml = yaml
 
         config_resource_path = helpers.get_resource_path("alune/resources/config.yaml")
         config_path = helpers.get_application_path("alune-output/config.yaml")
+        self._config_path = config_path
         os.makedirs(os.path.dirname(config_path), exist_ok=True)
 
         if not os.path.isfile(config_path):
@@ -169,6 +171,14 @@ class AluneConfig:
         """
         return self._config.get("adb", defaultdict())
 
+    def _persist_setting(self, key: str, value: Any) -> None:
+        """Persist a single setting to the user's config.yaml while preserving comments."""
+        with open(self._config_path, mode="r", encoding="UTF-8") as config_file:
+            disk_config = self._yaml.load(config_file)
+        disk_config[key] = value
+        with open(self._config_path, mode="w", encoding="UTF-8") as config_file:
+            self._yaml.dump(disk_config, config_file)
+
     def get_traits(self) -> list[images.Trait]:
         """
         Get the list of traits we attempt to purchase.
@@ -178,6 +188,15 @@ class AluneConfig:
         """
         return self._config["traits"]
 
+    def set_traits(self, traits: list[images.Trait]) -> list[images.Trait]:
+        """
+        Update active traits in memory and persist them to config.yaml.
+        """
+        valid_traits = traits if traits else images.Trait.get_default_traits()
+        self._config["traits"] = valid_traits
+        self._persist_setting("traits", [trait.name.lower() for trait in valid_traits])
+        return valid_traits
+
     def should_surrender(self) -> bool:
         """
         Get the surrender option the user wants.
@@ -186,6 +205,13 @@ class AluneConfig:
             Whether we should surrender when possible.
         """
         return self._config["surrender_early"]
+
+    def set_surrender_early(self, enabled: bool) -> None:
+        """
+        Update surrender_early in memory and persist it to config.yaml.
+        """
+        self._config["surrender_early"] = bool(enabled)
+        self._persist_setting("surrender_early", bool(enabled))
 
     def get_surrender_delay(self) -> int:
         """
