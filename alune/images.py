@@ -168,7 +168,7 @@ class Trait(StrEnum):
         Returns:
             A list of the traits to be played by default, if the user misconfigures.
         """
-        return [cls.JUGGERNAUT, cls.SLAYER]
+        return [cls.HYPERPOP, cls.FRONTMAN]
 
     @classmethod
     def get_traits_by_set(cls) -> dict[str, list["Trait"]]:
