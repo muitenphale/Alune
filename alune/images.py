@@ -168,38 +168,28 @@ class Trait(StrEnum):
         Returns:
             A list of the traits to be played by default, if the user misconfigures.
         """
-        return [cls.VANGUARD, cls.SNIPER]
+        return [cls.JUGGERNAUT, cls.SLAYER]
 
-    # ANIMA = auto()  # TODO: capture real mobile shop trait icon
-    ARBITER = auto()
-    BASTION = auto()
-    BEACH_POP = auto()
+    @classmethod
+    def get_traits_by_set(cls) -> dict[str, list["Trait"]]:
+        """
+        Gets traits grouped by TFT set.
+
+        Returns:
+            A mapping of set name to its traits.
+        """
+        return {"Set 19": sorted(cls, key=lambda trait: trait.name)}
+
     BODYGUARD = auto()
-    BRAWLER = auto()
-    # BULWARK = auto()  # TODO: capture real mobile shop trait icon
-    CHALLENGER = auto()
-    CHOOSE_TRAIT = auto()
     CHOREOGRAPHER = auto()
     COLLAB = auto()
-    # COMMANDER = auto()  # TODO: capture real mobile shop trait icon
     COMPOSER = auto()
-    CONDUIT = auto()
     COUNTRY = auto()
-    DARK_LADY = auto()
-    DARK_STAR = auto()
     DISCO = auto()
-    # DIVINE_DUELIST = auto()  # TODO: capture real mobile shop trait icon
-    # DOOMER = auto()  # TODO: capture real mobile shop trait icon
     EDM = auto()
     ENCORE = auto()
-    # ERADICATOR = auto()  # TODO: capture real mobile shop trait icon
-    # FACTORY_NEW = auto()  # TODO: capture real mobile shop trait icon
-    FATEWEAVER = auto()
     FREESTYLE = auto()
     FRONTMAN = auto()
-    # GALAXY_HUNTER = auto()  # TODO: capture real mobile shop trait icon
-    GLITTERBOMB = auto()
-    GUN_GODDESS = auto()
     HEARTSTEEL = auto()
     HEAVENSCALE = auto()
     HITMAKER = auto()
@@ -207,47 +197,27 @@ class Trait(StrEnum):
     HYPERPOP = auto()
     ILLBEATS = auto()
     INDIE = auto()
-    IONIC_SPARK = auto()
     JAZZ = auto()
     JUGGERNAUT = auto()
     KDA = auto()
-    MALZAHAR = auto()
     MANAGER = auto()
-    MARAUDER = auto()
     MARIACHI = auto()
-    MECHA = auto()
-    MEEPLE = auto()
     MELODICHEART = auto()
-    N_O_V_A = auto()
     ONEMONSTERBAND = auto()
-    ORACLE = auto()
-    # PARTY_ANIMAL = auto()  # TODO: capture real mobile shop trait icon
     PENTAKILL = auto()
-    PRIMORDIAN = auto()
     PRODIGY = auto()
     PRODUCER = auto()
-    PSIONIC = auto()
-    REDEEMER = auto()
     RENEGADE = auto()
-    REPLICATOR = auto()
     RISINGSTAR = auto()
     RNB = auto()
     ROCK = auto()
-    ROGUE = auto()
-    SHEPHERD = auto()
     SLAYER = auto()
-    SNIPER = auto()
-    SPACE_GROOVE = auto()
-    STARGAZER = auto()
     SUPERSTAR = auto()
     SWIFTSTRIKER = auto()
     SYNCHMANCER = auto()
-    TIMEBREAKER = auto()
     TRICKSHOT = auto()
     TRUE_DAMAGE = auto()
-    VANGUARD = auto()
     VIRTUOSO = auto()
-    VOYAGER = auto()
     WINDBLESSED = auto()
 
 

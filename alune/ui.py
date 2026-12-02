@@ -160,7 +160,7 @@ class AluneUI:  # pylint: disable=too-many-instance-attributes
         if self._on_surrender_toggle is not None:
             self._on_surrender_toggle(self._surrender_var.get())
 
-    def _open_traits_dialog(self):  # pylint: disable=too-many-locals
+    def _open_traits_dialog(self):  # pylint: disable=too-many-locals,too-many-statements
         dialog = tk.Toplevel(self.root)
         dialog.title("Select Traits")
         dialog.geometry("360x460")
@@ -196,33 +196,65 @@ class AluneUI:  # pylint: disable=too-many-instance-attributes
 
         selected_set = set(self._selected_traits)
         trait_vars: dict[Trait, tk.BooleanVar] = {}
-        trait_widgets: list[tuple[Trait, tk.Checkbutton]] = []
+        set_widgets: list[tuple[tk.Label, list[tuple[Trait, tk.Checkbutton]]]] = []
+        icon_refs: list[tk.PhotoImage] = []
 
-        for trait in sorted(Trait, key=lambda t: t.name):
-            var = tk.BooleanVar(value=trait in selected_set)
-            chk = tk.Checkbutton(
+        for set_name, set_traits in Trait.get_traits_by_set().items():
+            set_label = tk.Label(
                 inner_frame,
-                text=trait.name.lower(),
-                variable=var,
-                bg="#1e222a",
-                fg="#dcdfe4",
-                selectcolor="#181a1f",
-                activebackground="#1e222a",
-                activeforeground="#ffffff",
+                text=set_name,
+                bg="#282c34",
+                fg="#e5c07b",
                 anchor=tk.W,
-                font=("Segoe UI", 9),
+                padx=8,
+                pady=4,
+                font=("Segoe UI", 9, "bold"),
             )
-            chk.pack(fill=tk.X, padx=6, pady=2)
-            trait_vars[trait] = var
-            trait_widgets.append((trait, chk))
+            set_label.pack(fill=tk.X, pady=(4, 2))
+            items: list[tuple[Trait, tk.Checkbutton]] = []
+
+            for trait in set_traits:
+                var = tk.BooleanVar(value=trait in selected_set)
+                try:
+                    icon = tk.PhotoImage(file=str(trait))
+                    icon_refs.append(icon)
+                except tk.TclError:
+                    icon = None
+
+                chk = tk.Checkbutton(
+                    inner_frame,
+                    text=f" {trait.name.lower()}",
+                    image=icon,
+                    compound=tk.LEFT,
+                    variable=var,
+                    bg="#1e222a",
+                    fg="#dcdfe4",
+                    selectcolor="#181a1f",
+                    activebackground="#1e222a",
+                    activeforeground="#ffffff",
+                    anchor=tk.W,
+                    font=("Segoe UI", 9),
+                )
+                chk.pack(fill=tk.X, padx=6, pady=2)
+                trait_vars[trait] = var
+                items.append((trait, chk))
+
+            set_widgets.append((set_label, items))
+
+        dialog._icon_refs = icon_refs  # pylint: disable=protected-access
 
         def filter_traits(*_args):
             query = search_var.get().strip().lower()
-            for trait, chk in trait_widgets:
-                chk.pack_forget()
-            for trait, chk in trait_widgets:
-                if not query or query in trait.name.lower():
-                    chk.pack(fill=tk.X, padx=6, pady=2)
+            for set_label, items in set_widgets:
+                set_label.pack_forget()
+                for _trait, chk in items:
+                    chk.pack_forget()
+            for set_label, items in set_widgets:
+                matching = [(t, chk) for t, chk in items if not query or query in t.name.lower()]
+                if matching:
+                    set_label.pack(fill=tk.X, pady=(4, 2))
+                    for _trait, chk in matching:
+                        chk.pack(fill=tk.X, padx=6, pady=2)
 
         search_var.trace_add("write", filter_traits)
 
