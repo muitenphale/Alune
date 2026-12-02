@@ -251,11 +251,17 @@ class TFTApp:  # pylint: disable=too-many-instance-attributes
         if screen.get_button_on_screen(screenshot, Button.play) and not screen.get_on_screen(screenshot, Image.BACK):
             return GameStateImageResult(GameState.MAIN_MENU)
 
-        if (
-            screen.get_on_screen(screenshot, Image.COMPOSITION, bounding_box=BoundingBox(0, 0, 90, 75))
-            or screen.get_on_screen(screenshot, Image.ITEMS, bounding_box=BoundingBox(45, 0, 145, 75))
-            or screen.get_button_on_screen(screenshot, Button.buy_xp)
-            or screen.get_button_on_screen(screenshot, Button.buy_xp_disabled)
+        if any(
+            (
+                screen.get_on_screen(screenshot, Image.COMPOSITION, bounding_box=BoundingBox(0, 0, 90, 75)),
+                screen.get_on_screen(screenshot, Image.ITEMS, bounding_box=BoundingBox(45, 0, 145, 75)),
+                screen.get_button_on_screen(screenshot, Button.buy_xp),
+                screen.get_button_on_screen(screenshot, Button.buy_xp_disabled),
+                screen.get_on_screen(screenshot, Image.PICK_AUGMENT),
+                screen.get_on_screen(screenshot, Image.CAROUSEL),
+                screen.get_button_on_screen(screenshot, Button.return_to_board),
+                screen.get_button_on_screen(screenshot, Button.exit_now),
+            )
         ):
             return GameStateImageResult(GameState.IN_GAME)
 
