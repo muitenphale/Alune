@@ -225,9 +225,8 @@ class TFTApp:
         if screen.get_button_on_screen(screenshot, Button.accept):
             return GameStateImageResult(GameState.IN_QUEUE)
 
-        if (
-            screen.get_on_screen(screenshot, Image.TEAM_PLANNER)
-            and screen.get_on_screen(screenshot, Image.CANCEL_QUEUE)
+        if screen.get_on_screen(screenshot, Image.TEAM_PLANNER) and screen.get_on_screen(
+            screenshot, Image.CANCEL_QUEUE
         ):
             return GameStateImageResult(GameState.IN_QUEUE)
 
