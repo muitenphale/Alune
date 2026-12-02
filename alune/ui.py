@@ -335,8 +335,8 @@ class AluneUI:  # pylint: disable=too-many-instance-attributes,attribute-defined
 
         self._add_toggle_row(
             left_card,
-            "Early Surrender (3-5)",
-            "Automatically surrender at stage 3-5 for faster pass XP",
+            "Early Surrender (3-2)",
+            "Automatically surrender at stage 3-2 for faster pass XP",
             self._surrender_var,
             command=self._handle_surrender_toggle,
         )

@@ -95,7 +95,7 @@ class TFTGame:
         Checks the shop for traits and purchases it if found.
         """
         screenshot = await self.adb.get_screen()
-        precision = 0.8
+        precision = 0.85
         logger.debug("Buying from shop")
         for trait in self.config.get_traits():
             search_results = screen.get_all_on_screen(
