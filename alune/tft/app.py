@@ -194,8 +194,9 @@ class TFTApp:
                         break
 
                     search_result = screen.get_button_on_screen(screenshot, Button.exit_now)
-                await self.adb.click_button(Button.exit_now)
-                await asyncio.sleep(10)
+                if search_result:
+                    await self.adb.click_button(Button.exit_now)
+                    await asyncio.sleep(10)
             case GameState.POST_GAME:
                 logger.info("App state is post game, clicking 'Play again'.")
                 await self.adb.click_button(Button.play)
@@ -245,7 +246,9 @@ class TFTApp:
         ):
             return GameStateImageResult(GameState.IN_GAME)
 
-        if screen.get_on_screen(screenshot, Image.FIRST_PLACE) and screen.get_on_screen(screenshot, Image.BACK):
+        if screen.get_on_screen(
+            screenshot, Image.FIRST_PLACE, bounding_box=BoundingBox(880, 565, 1215, 665)
+        ) and screen.get_on_screen(screenshot, Image.BACK):
             return GameStateImageResult(GameState.POST_GAME)
 
         return None
