@@ -449,9 +449,22 @@ class AluneUI:  # pylint: disable=too-many-instance-attributes,attribute-defined
         top.pack(fill=tk.X, pady=(0, 10))
         tk.Label(top, text="Trait Selector", bg=_BG_BASE, fg=_TEXT, font=("Segoe UI", 13, "bold")).pack(side=tk.LEFT)
 
-        search_var = tk.StringVar()
-        tk.Entry(
+        selected_count_var = tk.StringVar(value=f"{len(self._selected_traits)} / {len(Trait)} selected")
+        tk.Label(
             top,
+            textvariable=selected_count_var,
+            bg=_BG_CARD_ALT,
+            fg=_GOLD,
+            padx=10,
+            pady=3,
+            font=("Segoe UI", 9, "bold"),
+        ).pack(side=tk.LEFT, padx=(12, 0))
+
+        search_frame = tk.Frame(top, bg=_BG_BASE)
+        search_frame.pack(side=tk.RIGHT)
+        search_var = tk.StringVar()
+        search_entry = tk.Entry(
+            search_frame,
             textvariable=search_var,
             bg=_BG_INPUT,
             fg=_TEXT,
@@ -459,46 +472,78 @@ class AluneUI:  # pylint: disable=too-many-instance-attributes,attribute-defined
             relief=tk.FLAT,
             highlightbackground=_BORDER,
             highlightthickness=1,
-            width=24,
+            width=22,
             font=("Segoe UI", 9),
-        ).pack(side=tk.LEFT, padx=(16, 6), ipady=4)
-        tk.Label(top, text="Filter", bg=_BG_BASE, fg=_TEXT_MUTED, font=("Segoe UI", 8)).pack(side=tk.LEFT)
+        )
+        search_entry.pack(side=tk.LEFT, ipady=4)
+        search_entry.bind("<Escape>", lambda _e: search_var.set(""))
+        tk.Button(
+            search_frame,
+            text="×",
+            command=lambda: search_var.set(""),
+            bg=_BG_CARD_ALT,
+            fg=_TEXT_MUTED,
+            activebackground=_BORDER,
+            activeforeground=_TEXT,
+            relief=tk.FLAT,
+            padx=8,
+            pady=3,
+            font=("Segoe UI", 9, "bold"),
+            cursor="hand2",
+        ).pack(side=tk.LEFT, padx=(4, 0))
 
         card = tk.Frame(view, bg=_BG_CARD, highlightbackground=_BORDER, highlightthickness=1)
         card.pack(fill=tk.BOTH, expand=True)
 
         canvas = tk.Canvas(card, bg=_BG_CARD, highlightthickness=0)
         scrollbar = ttk.Scrollbar(card, orient=tk.VERTICAL, command=canvas.yview)
-        inner = tk.Frame(canvas, bg=_BG_CARD, padx=10, pady=8)
+        inner = tk.Frame(canvas, bg=_BG_CARD, padx=12, pady=10)
+        window_id = canvas.create_window((0, 0), window=inner, anchor=tk.NW)
         inner.bind("<Configure>", lambda _e: canvas.configure(scrollregion=canvas.bbox("all")))
-        canvas.create_window((0, 0), window=inner, anchor=tk.NW)
+        canvas.bind("<Configure>", lambda e: canvas.itemconfigure(window_id, width=e.width))
         canvas.configure(yscrollcommand=scrollbar.set)
         canvas.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
         scrollbar.pack(side=tk.RIGHT, fill=tk.Y)
 
+        def on_mousewheel(event):
+            delta = -1 if event.num == 4 or getattr(event, "delta", 0) > 0 else 1
+            canvas.yview_scroll(delta, "units")
+
+        for widget in (canvas, inner):
+            widget.bind("<MouseWheel>", on_mousewheel)
+            widget.bind("<Button-4>", on_mousewheel)
+            widget.bind("<Button-5>", on_mousewheel)
+
         selected_set = set(self._selected_traits)
         trait_vars: dict[Trait, tk.BooleanVar] = {}
-        set_widgets: list[tuple[tk.Label, list[tuple[Trait, tk.Checkbutton]]]] = []
+        set_widgets: list[tuple[tk.Label, tk.Frame, list[tuple[Trait, tk.Checkbutton]]]] = []
+
+        def update_count(*_args):
+            count = sum(1 for v in trait_vars.values() if v.get())
+            selected_count_var.set(f"{count} / {len(trait_vars)} selected")
 
         for set_name, set_traits in Trait.get_traits_by_set().items():
             set_label = tk.Label(
                 inner,
-                text=set_name,
+                text=f"{set_name}  ({len(set_traits)})",
                 bg=_BG_CARD_ALT,
                 fg=_GOLD,
                 anchor=tk.W,
                 padx=10,
-                pady=5,
+                pady=6,
                 font=("Segoe UI", 10, "bold"),
             )
-            set_label.pack(fill=tk.X, pady=(4, 6))
+            set_label.pack(fill=tk.X, pady=(2, 8))
 
             grid_frame = tk.Frame(inner, bg=_BG_CARD)
-            grid_frame.pack(fill=tk.X, pady=(0, 8))
+            grid_frame.pack(fill=tk.X, pady=(0, 10))
+            for col in range(3):
+                grid_frame.columnconfigure(col, weight=1, uniform="trait_col")
             items: list[tuple[Trait, tk.Checkbutton]] = []
 
             for idx, trait in enumerate(set_traits):
                 var = tk.BooleanVar(value=trait in selected_set)
+                var.trace_add("write", update_count)
                 try:
                     icon = tk.PhotoImage(file=str(trait))
                     self._icon_refs.append(icon)
@@ -511,33 +556,40 @@ class AluneUI:  # pylint: disable=too-many-instance-attributes,attribute-defined
                     image=icon,
                     compound=tk.LEFT,
                     variable=var,
-                    bg=_BG_CARD,
+                    bg=_BG_CARD_ALT if var.get() else _BG_CARD,
                     fg=_TEXT,
                     selectcolor=_BG_INPUT,
-                    activebackground=_BG_CARD,
+                    activebackground=_BG_CARD_ALT,
                     activeforeground="#ffffff",
                     anchor=tk.W,
-                    width=180 if icon else 22,
+                    padx=8,
+                    pady=5,
                     font=("Segoe UI", 9),
                     cursor="hand2",
                 )
-                chk.grid(row=idx // 3, column=idx % 3, sticky=tk.W, padx=6, pady=3)
+                chk.bind("<MouseWheel>", on_mousewheel)
+                chk.bind("<Button-4>", on_mousewheel)
+                chk.bind("<Button-5>", on_mousewheel)
+                var.trace_add("write", lambda *_a, c=chk, v=var: c.configure(bg=_BG_CARD_ALT if v.get() else _BG_CARD))
+                chk.grid(row=idx // 3, column=idx % 3, sticky=tk.EW, padx=4, pady=3)
                 trait_vars[trait] = var
                 items.append((trait, chk))
 
-            set_widgets.append((set_label, items))
+            set_widgets.append((set_label, grid_frame, items))
 
         def filter_traits(*_args):
             query = search_var.get().strip().lower()
-            for set_label, items in set_widgets:
+            for set_label, grid_frame, items in set_widgets:
                 set_label.pack_forget()
+                grid_frame.pack_forget()
                 for _t, chk in items:
                     chk.grid_forget()
                 matching = [(t, chk) for t, chk in items if not query or query in t.name.lower()]
                 if matching:
-                    set_label.pack(fill=tk.X, pady=(4, 6))
+                    set_label.pack(fill=tk.X, pady=(2, 8))
+                    grid_frame.pack(fill=tk.X, pady=(0, 10))
                     for idx, (_t, chk) in enumerate(matching):
-                        chk.grid(row=idx // 3, column=idx % 3, sticky=tk.W, padx=6, pady=3)
+                        chk.grid(row=idx // 3, column=idx % 3, sticky=tk.EW, padx=4, pady=3)
 
         search_var.trace_add("write", filter_traits)
 
@@ -575,6 +627,18 @@ class AluneUI:  # pylint: disable=too-many-instance-attributes,attribute-defined
             command=lambda: [v.set(False) for v in trait_vars.values()],
             bg=_BG_CARD_ALT,
             fg=_TEXT_MUTED,
+            relief=tk.FLAT,
+            padx=12,
+            pady=6,
+            font=("Segoe UI", 9),
+            cursor="hand2",
+        ).pack(side=tk.RIGHT, padx=(0, 8))
+        tk.Button(
+            footer,
+            text="Select All",
+            command=lambda: [v.set(True) for v in trait_vars.values()],
+            bg=_BG_CARD_ALT,
+            fg=_TEXT,
             relief=tk.FLAT,
             padx=12,
             pady=6,
