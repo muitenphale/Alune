@@ -29,10 +29,14 @@ _IGNORABLE_STDERR_PATTERNS = [
 @contextlib.contextmanager
 def _filter_stderr():
     """Capture stderr during cv2.imread and filter out known harmless warnings, logging the rest."""
+    if sys.stderr is None:
+        yield
+        return
+
     try:
         stderr_fd = sys.stderr.fileno()
-    except (OSError, ValueError):
-        # No real file descriptor (e.g., some IDEs), just proceed without filtering
+    except (AttributeError, OSError, ValueError):
+        # No real file descriptor (e.g., GUI/windowed mode or some IDEs), just proceed without filtering
         yield
         return
 
