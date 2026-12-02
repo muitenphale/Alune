@@ -166,6 +166,9 @@ class TFTApp:
                 await self.adb.click_button(Button.play)
                 await self.queue()
                 logger.info("Queue lock released, likely loading into game now.")
+            case GameState.IN_QUEUE:
+                logger.info("App state is in queue, waiting for match.")
+                await self.queue()
             case GameState.IN_GAME:
                 logger.info("App state is in game, looping decision making and waiting for the exit button.")
                 screenshot = await self.adb.get_screen()
@@ -207,6 +210,9 @@ class TFTApp:
         if screen.get_button_on_screen(screenshot, Button.check_choice):
             return GameStateImageResult(GameState.CHOICE_CONFIRM)
 
+        if screen.get_button_on_screen(screenshot, Button.check):
+            return GameStateImageResult(GameState.QUEUE_MISSED)
+
         if screen.get_on_screen(screenshot, Image.OPENGL_UPDATE_NOTICE):
             return GameStateImageResult(GameState.OPENGL_UPDATE_NOTICE)
 
@@ -216,18 +222,17 @@ class TFTApp:
         if image_result := screen.get_on_screen(screenshot, Image.NORMAL_GAME):
             return GameStateImageResult(game_state=GameState.CHOOSE_MODE, image_result=image_result)
 
-        if self._is_lobby(screenshot):
-            return GameStateImageResult(GameState.LOBBY)
+        if screen.get_button_on_screen(screenshot, Button.accept):
+            return GameStateImageResult(GameState.IN_QUEUE)
 
         if (
-            screen.get_on_screen(screenshot, Image.INVITE_FRIENDS_DISABLED)
-            and screen.get_on_screen(screenshot, Image.TEAM_PLANNER)
+            screen.get_on_screen(screenshot, Image.TEAM_PLANNER)
             and screen.get_on_screen(screenshot, Image.CANCEL_QUEUE)
         ):
             return GameStateImageResult(GameState.IN_QUEUE)
 
-        if screen.get_button_on_screen(screenshot, Button.check):
-            return GameStateImageResult(GameState.QUEUE_MISSED)
+        if self._is_lobby(screenshot):
+            return GameStateImageResult(GameState.LOBBY)
 
         if screen.get_button_on_screen(screenshot, Button.play) and not screen.get_on_screen(screenshot, Image.BACK):
             return GameStateImageResult(GameState.MAIN_MENU)

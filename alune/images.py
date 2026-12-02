@@ -173,38 +173,62 @@ class Trait(StrEnum):
     # ANIMA = auto()  # TODO: capture real mobile shop trait icon
     ARBITER = auto()
     BASTION = auto()
+    BEACH_POP = auto()
+    BODYGUARD = auto()
     BRAWLER = auto()
     # BULWARK = auto()  # TODO: capture real mobile shop trait icon
     CHALLENGER = auto()
     CHOOSE_TRAIT = auto()
+    CHOREOGRAPHER = auto()
+    COLLAB = auto()
     # COMMANDER = auto()  # TODO: capture real mobile shop trait icon
     CONDUIT = auto()
     DARK_LADY = auto()
     DARK_STAR = auto()
     # DIVINE_DUELIST = auto()  # TODO: capture real mobile shop trait icon
     # DOOMER = auto()  # TODO: capture real mobile shop trait icon
+    ENCORE = auto()
     # ERADICATOR = auto()  # TODO: capture real mobile shop trait icon
     # FACTORY_NEW = auto()  # TODO: capture real mobile shop trait icon
     FATEWEAVER = auto()
+    FRONTMAN = auto()
     # GALAXY_HUNTER = auto()  # TODO: capture real mobile shop trait icon
+    GLITTERBOMB = auto()
     GUN_GODDESS = auto()
+    HEARTSTEEL = auto()
+    HEAVENSCALE = auto()
+    HITMAKER = auto()
+    ILLBEATS = auto()
+    IONIC_SPARK = auto()
+    JAZZ = auto()
+    JUGGERNAUT = auto()
+    KDA = auto()
+    MALZAHAR = auto()
     MARAUDER = auto()
     MECHA = auto()
     MEEPLE = auto()
     N_O_V_A = auto()
     ORACLE = auto()
     # PARTY_ANIMAL = auto()  # TODO: capture real mobile shop trait icon
+    PENTAKILL = auto()
     PRIMORDIAN = auto()
     PSIONIC = auto()
     REDEEMER = auto()
+    RENEGADE = auto()
     REPLICATOR = auto()
+    ROCK = auto()
     ROGUE = auto()
     SHEPHERD = auto()
+    SLAYER = auto()
     SNIPER = auto()
     SPACE_GROOVE = auto()
     STARGAZER = auto()
+    SWIFTSTRIKER = auto()
     TIMEBREAKER = auto()
+    TRICKSHOT = auto()
+    TRUE_DAMAGE = auto()
     VANGUARD = auto()
+    VIRTUOSO = auto()
     VOYAGER = auto()
 
 
@@ -258,16 +282,16 @@ class Button:
     """
 
     # Buttons with an image, the variable name must be the same as the image name.
-    play = ImageButton(BoundingBox(1080, 715, 1460, 825))
-    accept = ImageButton(BoundingBox(635, 660, 965, 730))
-    exit_queue = ImageButton(BoundingBox(800, 610, 870, 680))
+    play = ImageButton(BoundingBox(865, 575, 1165, 655))
+    accept = ImageButton(BoundingBox(516, 532, 764, 580))
+    exit_queue = ImageButton(BoundingBox(720, 580, 788, 648))
     exit_now = ImageButton(
         click_box=BoundingBox(550, 425, 740, 455),
         capture_area=BoundingBox(520, 400, 775, 460),
     )
     check = ImageButton(
-        click_box=BoundingBox(700, 475, 895, 535),
-        capture_area=BoundingBox(650, 430, 945, 565),
+        click_box=BoundingBox(560, 380, 716, 428),
+        capture_area=BoundingBox(520, 345, 756, 455),
     )
     check_surrender = ImageButton(BoundingBox(650, 420, 825, 470))
     check_choice = ImageButton(BoundingBox(655, 423, 829, 472))

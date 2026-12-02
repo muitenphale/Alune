@@ -86,9 +86,10 @@ async def check_phone_preconditions(adb_instance: ADB):
     logger.debug("Checking TFT app version")
     installed_version = await adb_instance.get_tft_version()
     try:
-        play_store_version = google_play_scraper.app(adb_instance.tft_package_name)["version"]
-    except URLError as exc:
-        logger.opt(exception=exc).debug("URLError while getting Google Play TFT app version.")
+        country = "vn" if adb_instance.tft_package_name.endswith("vn") else "us"
+        play_store_version = google_play_scraper.app(adb_instance.tft_package_name, country=country)["version"]
+    except (URLError, google_play_scraper.exceptions.GooglePlayScraperException) as exc:
+        logger.opt(exception=exc).debug("Error while getting Google Play TFT app version.")
         logger.warning(
             "Could not get the newest TFT app version from Google. Assuming the app is on the newest version."
         )
