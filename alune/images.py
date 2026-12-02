@@ -336,7 +336,7 @@ class Button:
     augment_two_roll = ClickButton(BoundingBox(610, 590, 670, 645))
     augment_three_roll = ClickButton(BoundingBox(935, 590, 995, 645))
     surrender = ClickButton(BoundingBox(395, 575, 545, 610))
-    expand_top_bar = ClickButton(BoundingBox(908, 12, 918, 20))
+    expand_top_bar = ClickButton(BoundingBox(828, 6, 852, 24))
 
     @classmethod
     def get_store_cards(cls):

@@ -70,12 +70,7 @@ class TFTGame:
             return False
 
         logger.debug("Checking whether we can surrender")
-        if not screen.get_on_screen(screenshot, Image.COLLAPSE_TOP_BAR):
-            await self.adb.click_button(Button.expand_top_bar)
-            await asyncio.sleep(1)
-            screenshot = await self.adb.get_screen()
-
-        is_phase_3_2 = screen.get_on_screen(screenshot, Image.PHASE_3_2_FULL)
+        is_phase_3_2 = screen.get_on_screen(screenshot, Image.PHASE_3_2_FULL, bounding_box=BoundingBox(410, 0, 500, 35))
         if not is_phase_3_2:
             return False
 
