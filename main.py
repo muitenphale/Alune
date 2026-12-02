@@ -113,17 +113,15 @@ async def check_alune_version():
     """
     local_version = importlib.metadata.version("Alune")
     try:
-        with urllib.request.urlopen(
-            "https://api.github.com/repos/TeamFightTacticsBots/Alune/releases/latest"
-        ) as remote_release:
+        with urllib.request.urlopen("https://api.github.com/repos/muitenphale/Alune/releases/latest") as remote_release:
             remote_version = json.loads(remote_release.read().decode("utf-8"))["tag_name"].replace("v", "")
             if helpers.is_version_string_newer(remote_version, local_version):
                 logger.warning(
                     "A newer version is available. "
-                    "You can download it at https://github.com/TeamFightTacticsBots/Alune/releases/latest"
+                    "You can download it at https://github.com/muitenphale/Alune/releases/latest"
                 )
                 return
-    except HTTPError:
+    except (HTTPError, URLError):
         logger.debug("Remote is not reachable, assuming local is newer.")
 
     logger.info("You are running the latest version.")
