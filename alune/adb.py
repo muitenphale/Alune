@@ -505,14 +505,27 @@ class ADB:  # pylint: disable=too-many-instance-attributes disable=too-many-publ
         Returns:
              Whether TFT is the currently active window.
         """
-        shell_output = await self._wrap_shell_call("dumpsys window | grep -E 'mCurrentFocus' | awk '{print $3}'")
-        return shell_output.split("/")[0].replace("\n", "") == self.tft_package_name
+        shell_output = await self._wrap_shell_call("dumpsys window | grep -E 'mCurrentFocus|mFocusedApp'")
+        if shell_output and f"{self.tft_package_name}/" in shell_output:
+            return True
+
+        activity_output = await self._wrap_shell_call(
+            "dumpsys activity activities | grep -E 'mResumedActivity|topResumedActivity'"
+        )
+        return bool(activity_output and f"{self.tft_package_name}/" in activity_output)
 
     async def start_tft_app(self):
         """
         Start TFT using the activity manager (am).
         """
-        await self._wrap_shell_call(f"am start -n {self.tft_package_name}/{self._tft_activity_name}")
+        resolved = await self._wrap_shell_call(
+            f"cmd package resolve-activity --brief {self.tft_package_name} | tail -n 1"
+        )
+        component = resolved.strip().replace("\r", "") if resolved else ""
+        if "/" in component and self.tft_package_name in component:
+            await self._wrap_shell_call(f"am start -n {component}")
+        else:
+            await self._wrap_shell_call(f"monkey -p {self.tft_package_name} -c android.intent.category.LAUNCHER 1")
 
     async def get_tft_version(self) -> str:
         """
