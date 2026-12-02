@@ -280,13 +280,17 @@ def _run_with_ui():
         logger.info(f"Updated traits: {[t.name.lower() for t in updated]}")
         return updated
 
+    def on_settings_saved(settings):
+        config.update_settings(settings)
+        logger.info("Configuration updated and saved to config.yaml.")
+
     ui = AluneUI(
+        config=config,
         on_pause_toggle=on_pause_toggle,
         on_stop=on_stop,
-        initial_surrender_early=config.should_surrender(),
-        initial_traits=config.get_traits(),
         on_surrender_toggle=on_surrender_toggle,
         on_traits_changed=on_traits_changed,
+        on_settings_saved=on_settings_saved,
     )
 
     async def runner():

@@ -261,3 +261,41 @@ class AluneConfig:
             Whether we should use screen recording.
         """
         return self._config["screen_record"]["enabled"]
+
+    def get_raw_surrender_delay(self) -> int:
+        """Get the configured surrender_random_delay upper bound."""
+        return int(self._config.get("surrender_random_delay") or 0)
+
+    def update_settings(self, settings: dict[str, Any]) -> None:
+        """
+        Update multiple configuration settings in memory and persist them to config.yaml.
+        """
+        with open(self._config_path, mode="r", encoding="UTF-8") as config_file:
+            disk_config = self._yaml.load(config_file)
+
+        for key in ("log_level", "game_mode", "queue_timeout", "surrender_early", "surrender_random_delay"):
+            if key in settings:
+                self._config[key] = settings[key]
+                disk_config[key] = settings[key]
+
+        if "buy_xp" in settings:
+            self._config["chances"]["buy_xp"] = settings["buy_xp"]
+            disk_config["chances"]["buy_xp"] = settings["buy_xp"]
+
+        if "screen_record_enabled" in settings:
+            self._config["screen_record"]["enabled"] = bool(settings["screen_record_enabled"])
+            disk_config["screen_record"]["enabled"] = bool(settings["screen_record_enabled"])
+
+        adb_updates = {
+            k: settings[f"adb_{k}"]
+            for k in ("host", "port", "prefer_usb", "serial_port", "tcp_fallback")
+            if f"adb_{k}" in settings
+        }
+        if adb_updates:
+            self._config["adb"].update(adb_updates)
+            disk_config["adb"].update(adb_updates)
+
+        with open(self._config_path, mode="w", encoding="UTF-8") as config_file:
+            self._yaml.dump(disk_config, config_file)
+
+        self._sanitize()
