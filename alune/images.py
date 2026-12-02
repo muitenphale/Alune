@@ -303,12 +303,12 @@ class Button:
     )
     opengl_update_ok = ClickButton(BoundingBox(550, 420, 730, 476))
     buy_xp = ImageButton(
-        click_box=BoundingBox(35, 593, 124, 682),
-        capture_area=BoundingBox(9, 550, 170, 708),
+        click_box=BoundingBox(20, 600, 120, 690),
+        capture_area=BoundingBox(10, 580, 130, 705),
     )
     buy_xp_disabled = ImageButton(
-        click_box=BoundingBox(35, 593, 124, 682),
-        capture_area=BoundingBox(9, 550, 170, 708),
+        click_box=BoundingBox(20, 600, 120, 690),
+        capture_area=BoundingBox(10, 580, 130, 705),
     )
     return_to_board = ImageButton(
         click_box=BoundingBox(1155, 595, 1242, 682),
@@ -324,11 +324,11 @@ class Button:
     )
 
     # Buttons without an image.
-    store_card_one = ClickButton(BoundingBox(180, 47, 363, 272))
-    store_card_two = ClickButton(BoundingBox(402, 47, 585, 272))
-    store_card_three = ClickButton(BoundingBox(624, 47, 807, 272))
-    store_card_four = ClickButton(BoundingBox(845, 47, 1028, 272))
-    store_card_five = ClickButton(BoundingBox(1067, 47, 1250, 272))
+    store_card_one = ClickButton(BoundingBox(305, 20, 495, 255))
+    store_card_two = ClickButton(BoundingBox(502, 20, 692, 255))
+    store_card_three = ClickButton(BoundingBox(698, 20, 888, 255))
+    store_card_four = ClickButton(BoundingBox(894, 20, 1084, 255))
+    store_card_five = ClickButton(BoundingBox(1090, 20, 1275, 255))
     augment_one = ClickButton(BoundingBox(170, 120, 424, 520))
     augment_two = ClickButton(BoundingBox(516, 120, 770, 520))
     augment_three = ClickButton(BoundingBox(863, 120, 1117, 520))

@@ -100,13 +100,13 @@ class TFTGame:
         Checks the shop for traits and purchases it if found.
         """
         screenshot = await self.adb.get_screen()
-        precision = 0.8 if self.adb.is_usb else 0.9
+        precision = 0.8
         logger.debug("Buying from shop")
         for trait in self.config.get_traits():
             search_results = screen.get_all_on_screen(
                 image=screenshot,
                 path=trait,
-                bounding_box=BoundingBox(170, 110, 1250, 230),
+                bounding_box=BoundingBox(295, 110, 1275, 230),
                 precision=precision,
             )
             if len(search_results) == 0:
