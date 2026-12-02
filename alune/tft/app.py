@@ -14,6 +14,7 @@ from pynput import keyboard
 from alune import screen
 from alune.adb import ADB
 from alune.config import AluneConfig
+from alune.images import BoundingBox
 from alune.images import Button
 from alune.images import Image
 from alune.screen import ImageSearchResult
@@ -236,7 +237,12 @@ class TFTApp:
         if screen.get_button_on_screen(screenshot, Button.play) and not screen.get_on_screen(screenshot, Image.BACK):
             return GameStateImageResult(GameState.MAIN_MENU)
 
-        if screen.get_on_screen(screenshot, Image.COMPOSITION) or screen.get_on_screen(screenshot, Image.ITEMS):
+        if (
+            screen.get_on_screen(screenshot, Image.COMPOSITION, bounding_box=BoundingBox(0, 0, 90, 75))
+            or screen.get_on_screen(screenshot, Image.ITEMS, bounding_box=BoundingBox(45, 0, 145, 75))
+            or screen.get_button_on_screen(screenshot, Button.buy_xp)
+            or screen.get_button_on_screen(screenshot, Button.buy_xp_disabled)
+        ):
             return GameStateImageResult(GameState.IN_GAME)
 
         if screen.get_on_screen(screenshot, Image.FIRST_PLACE) and screen.get_on_screen(screenshot, Image.BACK):
