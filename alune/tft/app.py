@@ -3,6 +3,7 @@ Module to handle all TFT app related interactions.
 """
 
 import asyncio
+from collections.abc import Callable
 from dataclasses import dataclass
 from enum import auto
 from enum import StrEnum
@@ -48,17 +49,26 @@ class GameStateImageResult:
     image_result: ImageSearchResult | None = None
 
 
-class TFTApp:
+class TFTApp:  # pylint: disable=too-many-instance-attributes
     """
     Class to hold variables and methods relating to handling the overarching TFT app.
     """
 
-    def __init__(self, adb_instance: ADB, alune_config: AluneConfig):
+    def __init__(
+        self,
+        adb_instance: ADB,
+        alune_config: AluneConfig,
+        on_game_completed: Callable[[int], None] | None = None,
+        on_pause_changed: Callable[[bool], None] | None = None,
+    ):
         self.adb = adb_instance
         self.config = alune_config
         self.game = TFTGame(adb_instance, alune_config)
         self._pause = False
         self._play_next_game = True
+        self._games_played = 0
+        self._on_game_completed = on_game_completed
+        self._on_pause_changed = on_pause_changed
         self.setup_hotkeys()
 
     def _is_lobby(self, screenshot: ndarray) -> bool:
@@ -197,6 +207,9 @@ class TFTApp:
                 if search_result:
                     await self.adb.click_button(Button.exit_now)
                     await asyncio.sleep(10)
+                self._games_played += 1
+                if self._on_game_completed:
+                    self._on_game_completed(self._games_played)
             case GameState.POST_GAME:
                 logger.info("App state is post game, clicking 'Play again'.")
                 await self.adb.click_button(Button.play)
@@ -301,6 +314,8 @@ class TFTApp:
         """
         logger.debug(f"alt+p pressed, toggling pause from {self._pause} to {not self._pause}")
         self._pause = not self._pause
+        if self._on_pause_changed:
+            self._on_pause_changed(self._pause)
         if self._pause:
             logger.warning("Bot now paused, remember to unpause to continue botting!")
         else:
