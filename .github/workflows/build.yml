@@ -30,6 +30,8 @@ jobs:
     if: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' }}
     needs: build
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
     - uses: actions/checkout@v4
     - name: Download build
@@ -39,10 +41,11 @@ jobs:
     - name: Parse version from pyproject.toml and write to GITHUB_OUTPUT
       id: parse_version
       run: |
-        version=$(cat pyproject.toml | grep version | head -1 | awk '{ gsub("\"", "") } { print $3 }')
+        version=$(grep -E '^version\s*=' pyproject.toml | head -1 | awk -F'"' '{ print $2 }')
         echo "version=$version" >> $GITHUB_OUTPUT
     - uses: ncipollo/release-action@v1
       with:
         artifacts: "Alune.exe"
         tag: v${{ steps.parse_version.outputs.version }}
         draft: true
+        generateReleaseNotes: true
