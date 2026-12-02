@@ -293,7 +293,10 @@ class Button:
         click_box=BoundingBox(560, 380, 716, 428),
         capture_area=BoundingBox(520, 345, 756, 455),
     )
-    check_surrender = ImageButton(BoundingBox(650, 420, 825, 470))
+    check_surrender = ImageButton(
+        click_box=BoundingBox(655, 400, 810, 448),
+        capture_area=BoundingBox(635, 385, 830, 465),
+    )
     check_choice = ImageButton(
         click_box=BoundingBox(656, 406, 830, 460),
         capture_area=BoundingBox(435, 390, 845, 475),
@@ -332,7 +335,7 @@ class Button:
     augment_one_roll = ClickButton(BoundingBox(266, 602, 323, 659))
     augment_two_roll = ClickButton(BoundingBox(612, 602, 669, 659))
     augment_three_roll = ClickButton(BoundingBox(960, 602, 1016, 659))
-    surrender = ClickButton(BoundingBox(820, 585, 1035, 635))
+    surrender = ClickButton(BoundingBox(395, 575, 545, 610))
     expand_top_bar = ClickButton(BoundingBox(908, 12, 918, 20))
 
     @classmethod
