@@ -74,9 +74,7 @@ class TFTApp:  # pylint: disable=too-many-instance-attributes
     def _is_lobby(self, screenshot: ndarray) -> bool:
         """Return whether the screenshot shows the active TFT lobby."""
         return bool(
-            screen.get_on_screen(screenshot, Image.INVITE_FRIENDS)
-            and screen.get_on_screen(screenshot, Image.TEAM_PLANNER)
-            and screen.get_button_on_screen(screenshot, Button.play)
+            screen.get_button_on_screen(screenshot, Button.play) and screen.get_on_screen(screenshot, Image.BACK)
         )
 
     async def wait_for_accept_button(self) -> bool:
@@ -240,9 +238,7 @@ class TFTApp:  # pylint: disable=too-many-instance-attributes
         if screen.get_button_on_screen(screenshot, Button.accept):
             return GameStateImageResult(GameState.IN_QUEUE)
 
-        if screen.get_on_screen(screenshot, Image.TEAM_PLANNER) and screen.get_on_screen(
-            screenshot, Image.CANCEL_QUEUE
-        ):
+        if screen.get_on_screen(screenshot, Image.CANCEL_QUEUE, bounding_box=BoundingBox(700, 560, 810, 670)):
             return GameStateImageResult(GameState.IN_QUEUE)
 
         if self._is_lobby(screenshot):
